@@ -9,6 +9,7 @@ import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dar
 import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
 import 'package:mobile_application_driveos/features/inventory/application/inventory_application.dart';
 import 'package:mobile_application_driveos/features/inventory/domain/inventory_domain.dart';
+import 'package:mobile_application_driveos/features/inventory/presentation/widgets/stock_indicator_chip.dart';
 
 /// Detail view for an [InventoryProduct] showing stock levels, FIFO purchase
 /// batches, and batch registration.
@@ -142,9 +143,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final stockColor = _product.lowStockAlert
-        ? DriveOSColors.severityCrimson
-        : DriveOSColors.preventiveGreen;
 
     return Scaffold(
       backgroundColor: DriveOSColors.warmNeutral,
@@ -207,23 +205,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             color: DriveOSColors.primaryBlue,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: stockColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${loc.translate('current_stock_label')}: ${_product.currentStock} / ${loc.translate('minimum_stock_label')}: ${_product.minimumStock}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: stockColor,
-                            ),
-                          ),
+                        StockIndicatorChip(
+                          currentStock: _product.currentStock,
+                          minimumStock: _product.minimumStock,
                         ),
                       ],
                     ),

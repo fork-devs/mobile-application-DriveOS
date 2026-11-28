@@ -86,6 +86,11 @@ void main() {
       expect(find.text('89.5 °C'), findsOneWidget);
       expect(find.text('62.0 km/h'), findsOneWidget);
       expect(find.text('74 %'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('13.85 V'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('13.85 V'), findsOneWidget);
     });
   });
