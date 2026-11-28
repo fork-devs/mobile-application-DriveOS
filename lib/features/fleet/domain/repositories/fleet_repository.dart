@@ -106,6 +106,9 @@ abstract interface class FleetRepository {
   /// Lists all vehicles in the active tenant.
   Future<List<Vehicle>> getVehicles();
 
+  /// Lists vehicles belonging to the authenticated customer (`/vehicles/me`).
+  Future<List<Vehicle>> getMyVehicles();
+
   /// Lists vehicles owned by [customerId].
   Future<List<Vehicle>> getVehiclesByCustomer(String customerId);
 

@@ -223,6 +223,11 @@ class AppLocalizations {
       'weekday_friday': 'Friday',
       'weekday_saturday': 'Saturday',
       'weekday_sunday': 'Sunday',
+      'book_appointment': 'Book appointment',
+      'branch_closed_on_date': 'The branch is closed on this date',
+      'upload_vehicle_photo': 'Update photo',
+      'vehicle_photo_updated': 'Vehicle photo updated',
+      'appointment_booked': 'Appointment booked successfully',
     },
     'es': {
       'app_title': 'DriveOS Workshop',
@@ -402,6 +407,11 @@ class AppLocalizations {
       'weekday_friday': 'Viernes',
       'weekday_saturday': 'Sábado',
       'weekday_sunday': 'Domingo',
+      'book_appointment': 'Reservar cita',
+      'branch_closed_on_date': 'La sucursal está cerrada en esta fecha',
+      'upload_vehicle_photo': 'Actualizar foto',
+      'vehicle_photo_updated': 'Foto del vehículo actualizada',
+      'appointment_booked': 'Cita reservada con éxito',
     },
   };
 

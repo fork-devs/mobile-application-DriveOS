@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
-import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_floating_nav_bar.dart';
@@ -11,9 +10,11 @@ import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_time_picker_sheet.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
-import 'package:mobile_application_driveos/features/auth/application/auth_application.dart';
 import 'package:mobile_application_driveos/features/billing/domain/billing_domain.dart';
+import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
+import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/controllers/customer_home_view_model.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
@@ -33,6 +34,7 @@ class CustomerHomePage extends StatefulWidget {
 
 class _CustomerHomePageState extends State<CustomerHomePage> {
   CustomerHomeViewModel? _viewModel;
+  final ImagePicker _imagePicker = ImagePicker();
   int _selectedTab = 0;
 
   @override
@@ -48,15 +50,220 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     });
   }
 
-  Future<void> _signOut() async {
-    if (getIt.isRegistered<Logout>()) {
-      await getIt<Logout>()();
-    } else if (getIt.isRegistered<SessionStorage>()) {
-      await getIt<SessionStorage>().clearSession();
+  Future<void> _pickAndUploadVehiclePhoto(Vehicle vehicle) async {
+    final picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+    final ok = await _viewModel?.uploadVehiclePhoto(
+          vehicleId: vehicle.id,
+          filePath: picked.path,
+        ) ??
+        false;
+    if (ok && mounted) {
+      DriveOSToast.show(
+        context,
+        AppLocalizations.of(context).translate('vehicle_photo_updated'),
+        type: DriveOSToastType.success,
+      );
     }
-    if (mounted) {
-      context.go('/login');
+  }
+
+  void _openBookingSheet() {
+    final vm = _viewModel;
+    if (vm == null || vm.vehicles.isEmpty) return;
+
+    var selectedVehicle = vm.vehicles.first;
+    var selectedDate = DateTime.now().add(const Duration(days: 1));
+    var selectedTime = const TimeOfDay(hour: 9, minute: 0);
+    final branchController = TextEditingController(text: vm.activeBranchId);
+    final notesController = TextEditingController();
+    EffectiveAvailability? availability;
+
+    String formatIsoDate(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+
+    TimeOfDay? parseTime(String? raw) {
+      if (raw == null || raw.isEmpty) return null;
+      final parts = raw.split(':');
+      if (parts.length < 2) return null;
+      return TimeOfDay(
+        hour: int.tryParse(parts[0]) ?? 8,
+        minute: int.tryParse(parts[1]) ?? 0,
+      );
     }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          final loc = AppLocalizations.of(context);
+          final isClosed = availability != null && !availability!.open;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    loc.translate('book_appointment'),
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: DriveOSColors.graphiteText,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<Vehicle>(
+                    initialValue: selectedVehicle,
+                    items: vm.vehicles
+                        .map(
+                          (v) => DropdownMenuItem(
+                            value: v,
+                            child: Text('${v.brand} ${v.model} (${v.plate})'),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setModalState(() => selectedVehicle = v);
+                    },
+                    decoration: const InputDecoration(labelText: 'Vehicle'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: branchController,
+                    decoration: const InputDecoration(labelText: 'Branch ID'),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('btn_booking_date'),
+                          icon: const Icon(Icons.calendar_today_outlined),
+                          label: Text(formatIsoDate(selectedDate)),
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: selectedDate,
+                              firstDate: DateTime.now(),
+                              lastDate:
+                                  DateTime.now().add(const Duration(days: 180)),
+                            );
+                            if (picked != null) {
+                              setModalState(() => selectedDate = picked);
+                              if (branchController.text.trim().isNotEmpty) {
+                                final avail = await vm.checkAvailability(
+                                  branchId: branchController.text.trim(),
+                                  date: formatIsoDate(picked),
+                                );
+                                if (sheetCtx.mounted) {
+                                  setModalState(() => availability = avail);
+                                }
+                              }
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('btn_booking_time'),
+                          icon: const Icon(Icons.schedule_rounded),
+                          label: Text(
+                            '${selectedTime.hour.toString().padLeft(2, '0')}:'
+                            '${selectedTime.minute.toString().padLeft(2, '0')}',
+                          ),
+                          onPressed: isClosed
+                              ? null
+                              : () async {
+                                  final picked =
+                                      await showDriveOSTimePickerSheet(
+                                    context,
+                                    initialTime: selectedTime,
+                                    minimumTime:
+                                        parseTime(availability?.openTime),
+                                    maximumTime:
+                                        parseTime(availability?.closeTime),
+                                  );
+                                  if (picked != null) {
+                                    setModalState(() => selectedTime = picked);
+                                  }
+                                },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (isClosed) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      availability?.reason ??
+                          loc.translate('branch_closed_on_date'),
+                      style: const TextStyle(
+                        color: DriveOSColors.severityCrimson,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: notesController,
+                    decoration: const InputDecoration(labelText: 'Notes'),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    key: const Key('btn_submit_booking'),
+                    onPressed: isClosed
+                        ? null
+                        : () async {
+                            final start = DateTime(
+                              selectedDate.year,
+                              selectedDate.month,
+                              selectedDate.day,
+                              selectedTime.hour,
+                              selectedTime.minute,
+                            );
+                            final ok = await vm.bookAppointment(
+                              branchId: branchController.text.trim(),
+                              vehicleId: selectedVehicle.id,
+                              scheduledStart: start,
+                              scheduledEnd: start.add(const Duration(hours: 1)),
+                              notes: notesController.text,
+                            );
+                            if (ok && sheetCtx.mounted) {
+                              Navigator.of(sheetCtx).pop();
+                              if (mounted) {
+                                DriveOSToast.show(
+                                  this.context,
+                                  loc.translate('appointment_booked'),
+                                  type: DriveOSToastType.success,
+                                );
+                              }
+                            }
+                          },
+                    child: Text(loc.translate('confirm')),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -70,14 +277,23 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         return Scaffold(
           extendBody: true,
           backgroundColor: DriveOSColors.warmNeutral,
+          floatingActionButton: (vm?.vehicles.isNotEmpty ?? false)
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 72),
+                  child: FloatingActionButton.extended(
+                    key: const Key('fab_customer_book'),
+                    onPressed: _openBookingSheet,
+                    icon: const Icon(Icons.calendar_month_rounded),
+                    label: Text(loc.translate('book_appointment')),
+                  ),
+                )
+              : null,
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: loc.translate('customer_portal_title'),
               actions: [
-                IconButton(
-                  tooltip: loc.translate('sign_out'),
-                  icon: const Icon(Icons.logout_rounded, color: Colors.white),
-                  onPressed: _signOut,
+                DriveOSProfileAvatarButton(
+                  tooltip: loc.translate('profile_title'),
                 ),
               ],
             ),
@@ -96,7 +312,11 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                           onSelectTab: (tab) =>
                               setState(() => _selectedTab = tab),
                         ),
-                        _VehiclesTab(vehicles: vm?.vehicles ?? const []),
+                        _VehiclesTab(
+                          vehicles: vm?.vehicles ?? const [],
+                          uploadingVehicleId: vm?.uploadingVehicleId,
+                          onUploadPhoto: _pickAndUploadVehiclePhoto,
+                        ),
                         _OrdersTab(orders: vm?.workOrders ?? const []),
                         _QuotesTab(
                           quotes: vm?.quotes ?? const [],
@@ -294,9 +514,15 @@ class _KpiTile extends StatelessWidget {
 }
 
 class _VehiclesTab extends StatelessWidget {
-  const _VehiclesTab({required this.vehicles});
+  const _VehiclesTab({
+    required this.vehicles,
+    required this.uploadingVehicleId,
+    required this.onUploadPhoto,
+  });
 
   final List<Vehicle> vehicles;
+  final String? uploadingVehicleId;
+  final ValueChanged<Vehicle> onUploadPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -324,11 +550,14 @@ class _VehiclesTab extends StatelessWidget {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
       itemCount: vehicles.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final v = vehicles[index];
+        final isUploading = uploadingVehicleId == v.id;
+        final hasImage = v.imageUrl != null && v.imageUrl!.isNotEmpty;
+
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -338,10 +567,31 @@ class _VehiclesTab extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.directions_car_rounded,
-                color: DriveOSColors.primaryBlue,
-                size: 28,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: hasImage
+                      ? Image.network(
+                          v.imageUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.directions_car_rounded,
+                            color: DriveOSColors.primaryBlue,
+                            size: 28,
+                          ),
+                        )
+                      : Container(
+                          color:
+                              DriveOSColors.primaryBlue.withValues(alpha: 0.08),
+                          child: const Icon(
+                            Icons.directions_car_rounded,
+                            color: DriveOSColors.primaryBlue,
+                            size: 28,
+                          ),
+                        ),
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -366,6 +616,21 @@ class _VehiclesTab extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                key: Key('btn_upload_vehicle_photo_${v.id}'),
+                tooltip: loc.translate('upload_vehicle_photo'),
+                onPressed: isUploading ? null : () => onUploadPhoto(v),
+                icon: isUploading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(
+                        Icons.add_a_photo_outlined,
+                        color: DriveOSColors.primaryBlue,
+                      ),
               ),
             ],
           ),

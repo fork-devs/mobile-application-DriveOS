@@ -676,6 +676,10 @@ void setupDependencies() {
         manageQuotes: getIt<ManageQuotes>(),
         getAnalytics: getIt<GetAnalytics>(),
         getVehicles: getIt<GetVehicles>(),
+        manageVehicle: getIt<ManageVehicle>(),
+        manageOperatingHours: getIt<ManageOperatingHours>(),
+        createAppointment: getIt<CreateAppointment>(),
+        getAppointments: getIt<GetAppointments>(),
         sessionStorage: getIt<SessionStorage>(),
       ),
     );
