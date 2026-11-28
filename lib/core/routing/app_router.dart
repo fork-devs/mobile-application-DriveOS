@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_application_driveos/core/auth/mobile_role_scope.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
@@ -61,34 +62,80 @@ class AppRouter {
         ),
         GoRoute(
           path: '/profile',
-          builder: (context, state) => const ProfilePage(),
+          pageBuilder: (context, state) => _slideFadePage(
+            state: state,
+            child: const ProfilePage(),
+          ),
         ),
         GoRoute(
           path: '/operating-hours',
-          builder: (context, state) => OperatingHoursPage(
-            branchId: state.uri.queryParameters['branchId'] ?? '',
-            workshopId: state.uri.queryParameters['workshopId'],
+          pageBuilder: (context, state) => _slideFadePage(
+            state: state,
+            child: OperatingHoursPage(
+              branchId: state.uri.queryParameters['branchId'] ?? '',
+              workshopId: state.uri.queryParameters['workshopId'],
+            ),
           ),
         ),
         GoRoute(
           path: '/billing',
-          builder: (context, state) => const BillingDashboardPage(),
+          pageBuilder: (context, state) => _slideFadePage(
+            state: state,
+            child: const BillingDashboardPage(),
+          ),
         ),
         GoRoute(
           path: '/services-catalog',
-          builder: (context, state) => ServicesCatalogPage(
-            branchId: state.uri.queryParameters['branchId'],
+          pageBuilder: (context, state) => _slideFadePage(
+            state: state,
+            child: ServicesCatalogPage(
+              branchId: state.uri.queryParameters['branchId'],
+            ),
           ),
         ),
         GoRoute(
           path: '/biometric-lock',
-          builder: (context, state) => const BiometricLockPage(),
+          pageBuilder: (context, state) => _slideFadePage(
+            state: state,
+            child: const BiometricLockPage(),
+          ),
         ),
         GoRoute(
           path: '/customer-directory',
-          builder: (context, state) => const CustomerDirectoryPage(),
+          pageBuilder: (context, state) => _slideFadePage(
+            state: state,
+            child: const CustomerDirectoryPage(),
+          ),
         ),
       ],
+    );
+  }
+
+  static CustomTransitionPage<void> _slideFadePage({
+    required GoRouterState state,
+    required Widget child,
+  }) {
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: const Duration(milliseconds: 220),
+      reverseTransitionDuration: const Duration(milliseconds: 190),
+      child: child,
+      transitionsBuilder: (context, animation, _, pageChild) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.04, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: pageChild,
+          ),
+        );
+      },
     );
   }
 }
