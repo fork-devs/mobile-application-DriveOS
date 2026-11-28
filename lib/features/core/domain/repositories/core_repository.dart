@@ -1,4 +1,5 @@
 import 'package:mobile_application_driveos/features/core/domain/model/entities/branch.dart';
+import 'package:mobile_application_driveos/features/core/domain/model/entities/operating_hours.dart';
 import 'package:mobile_application_driveos/features/core/domain/model/entities/profile.dart';
 import 'package:mobile_application_driveos/features/core/domain/model/entities/workshop.dart';
 
@@ -132,5 +133,73 @@ abstract interface class CoreRepository {
     required String documentType,
     required String documentNumber,
     required String phone,
+  });
+
+  // Operating Hours & Availability
+  /// Lists the default weekly schedule for [workshopId].
+  Future<List<OperatingHoursDay>> getWorkshopOperatingHours(String workshopId);
+
+  /// Replaces the default weekly schedule for [workshopId].
+  Future<List<OperatingHoursDay>> replaceWorkshopOperatingHours({
+    required String workshopId,
+    required List<OperatingHoursDay> schedule,
+  });
+
+  /// Lists the effective weekly schedule for [branchId].
+  Future<List<OperatingHoursDay>> getBranchOperatingHours(String branchId);
+
+  /// Overrides the weekly schedule for [branchId].
+  Future<List<OperatingHoursDay>> replaceBranchOperatingHours({
+    required String branchId,
+    required List<OperatingHoursDay> schedule,
+  });
+
+  /// Resets [branchId] operating hours back to the parent workshop schedule.
+  Future<void> resetBranchOperatingHours(String branchId);
+
+  /// Lists operating hour exceptions for [workshopId].
+  Future<List<OperatingHoursException>> getWorkshopExceptions(
+    String workshopId,
+  );
+
+  /// Creates an operating hour exception for [workshopId].
+  Future<OperatingHoursException> createWorkshopException({
+    required String workshopId,
+    required String date,
+    required bool closed,
+    String? openTime,
+    String? closeTime,
+    String? reason,
+  });
+
+  /// Deletes [exceptionId] from [workshopId].
+  Future<void> deleteWorkshopException({
+    required String workshopId,
+    required String exceptionId,
+  });
+
+  /// Lists operating hour exceptions for [branchId].
+  Future<List<OperatingHoursException>> getBranchExceptions(String branchId);
+
+  /// Creates an operating hour exception for [branchId].
+  Future<OperatingHoursException> createBranchException({
+    required String branchId,
+    required String date,
+    required bool closed,
+    String? openTime,
+    String? closeTime,
+    String? reason,
+  });
+
+  /// Deletes [exceptionId] from [branchId].
+  Future<void> deleteBranchException({
+    required String branchId,
+    required String exceptionId,
+  });
+
+  /// Resolves the effective availability of [branchId] for [date] (`YYYY-MM-DD`).
+  Future<EffectiveAvailability> getBranchAvailability({
+    required String branchId,
+    required String date,
   });
 }

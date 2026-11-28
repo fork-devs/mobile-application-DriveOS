@@ -290,4 +290,136 @@ class CoreRepositoryImpl implements CoreRepository {
     );
     return dto.toDomain();
   }
+
+  @override
+  Future<List<OperatingHoursDay>> getWorkshopOperatingHours(
+    String workshopId,
+  ) async {
+    final dtos = await _branchApi.getWorkshopOperatingHours(workshopId);
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
+  Future<List<OperatingHoursDay>> replaceWorkshopOperatingHours({
+    required String workshopId,
+    required List<OperatingHoursDay> schedule,
+  }) async {
+    final dtos = await _branchApi.replaceWorkshopOperatingHours(
+      workshopId: workshopId,
+      schedule: schedule,
+    );
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
+  Future<List<OperatingHoursDay>> getBranchOperatingHours(
+    String branchId,
+  ) async {
+    final dtos = await _branchApi.getBranchOperatingHours(branchId);
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
+  Future<List<OperatingHoursDay>> replaceBranchOperatingHours({
+    required String branchId,
+    required List<OperatingHoursDay> schedule,
+  }) async {
+    final dtos = await _branchApi.replaceBranchOperatingHours(
+      branchId: branchId,
+      schedule: schedule,
+    );
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
+  Future<void> resetBranchOperatingHours(String branchId) =>
+      _branchApi.resetBranchOperatingHours(branchId);
+
+  @override
+  Future<List<OperatingHoursException>> getWorkshopExceptions(
+    String workshopId,
+  ) async {
+    final dtos = await _branchApi.getWorkshopExceptions(workshopId);
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
+  Future<OperatingHoursException> createWorkshopException({
+    required String workshopId,
+    required String date,
+    required bool closed,
+    String? openTime,
+    String? closeTime,
+    String? reason,
+  }) async {
+    final dto = await _branchApi.createWorkshopException(
+      workshopId: workshopId,
+      date: date,
+      closed: closed,
+      openTime: openTime,
+      closeTime: closeTime,
+      reason: reason,
+    );
+    return dto.toDomain();
+  }
+
+  @override
+  Future<void> deleteWorkshopException({
+    required String workshopId,
+    required String exceptionId,
+  }) =>
+      _branchApi.deleteWorkshopException(
+        workshopId: workshopId,
+        exceptionId: exceptionId,
+      );
+
+  @override
+  Future<List<OperatingHoursException>> getBranchExceptions(
+    String branchId,
+  ) async {
+    final dtos = await _branchApi.getBranchExceptions(branchId);
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
+  Future<OperatingHoursException> createBranchException({
+    required String branchId,
+    required String date,
+    required bool closed,
+    String? openTime,
+    String? closeTime,
+    String? reason,
+  }) async {
+    final dto = await _branchApi.createBranchException(
+      branchId: branchId,
+      date: date,
+      closed: closed,
+      openTime: openTime,
+      closeTime: closeTime,
+      reason: reason,
+    );
+    return dto.toDomain();
+  }
+
+  @override
+  Future<void> deleteBranchException({
+    required String branchId,
+    required String exceptionId,
+  }) =>
+      _branchApi.deleteBranchException(
+        branchId: branchId,
+        exceptionId: exceptionId,
+      );
+
+  @override
+  Future<EffectiveAvailability> getBranchAvailability({
+    required String branchId,
+    required String date,
+  }) async {
+    final dto = await _branchApi.getBranchAvailability(
+      branchId: branchId,
+      date: date,
+    );
+    return dto.toDomain();
+  }
 }

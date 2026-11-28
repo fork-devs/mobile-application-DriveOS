@@ -9,6 +9,8 @@ import 'package:mobile_application_driveos/features/auth/presentation/views/forg
 import 'package:mobile_application_driveos/features/auth/presentation/views/login_page.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/views/register_page.dart';
 import 'package:mobile_application_driveos/features/core/presentation/views/branch_selection_page.dart';
+import 'package:mobile_application_driveos/features/core/presentation/views/operating_hours_page.dart';
+import 'package:mobile_application_driveos/features/core/presentation/views/profile_page.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/views/customer_home_page.dart';
 import 'package:mobile_application_driveos/features/main/presentation/main_page.dart';
 
@@ -52,6 +54,17 @@ class AppRouter {
         GoRoute(
           path: '/customer',
           builder: (context, state) => const CustomerHomePage(),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => const ProfilePage(),
+        ),
+        GoRoute(
+          path: '/operating-hours',
+          builder: (context, state) => OperatingHoursPage(
+            branchId: state.uri.queryParameters['branchId'] ?? '',
+            workshopId: state.uri.queryParameters['workshopId'],
+          ),
         ),
       ],
     );

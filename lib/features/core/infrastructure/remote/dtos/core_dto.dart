@@ -566,3 +566,166 @@ class UnifiedProfileLookupDto {
         roles: roles,
       );
 }
+
+/// Wire DTO representing a single operating hour entry.
+class OperatingHoursDayDto {
+  /// Day of week (`MONDAY` .. `SUNDAY`).
+  final String dayOfWeek;
+
+  /// Opening time (`HH:mm:ss` or `HH:mm`).
+  final String? openTime;
+
+  /// Closing time (`HH:mm:ss` or `HH:mm`).
+  final String? closeTime;
+
+  /// Whether the location is open on [dayOfWeek].
+  final bool active;
+
+  /// Creates an [OperatingHoursDayDto].
+  const OperatingHoursDayDto({
+    required this.dayOfWeek,
+    this.openTime,
+    this.closeTime,
+    required this.active,
+  });
+
+  /// Deserializes [json] into an [OperatingHoursDayDto].
+  factory OperatingHoursDayDto.fromJson(Map<String, dynamic> json) {
+    return OperatingHoursDayDto(
+      dayOfWeek: (json['dayOfWeek'] ?? 'MONDAY').toString(),
+      openTime: json['openTime']?.toString(),
+      closeTime: json['closeTime']?.toString(),
+      active: json['active'] as bool? ?? json['open'] as bool? ?? false,
+    );
+  }
+
+  /// Serializes [day] into an `UpsertOperatingHoursRequest` schedule item.
+  static Map<String, dynamic> toRequestJson(OperatingHoursDay day) {
+    return {
+      'dayOfWeek': day.dayOfWeek,
+      'openTime': day.openTime,
+      'closeTime': day.closeTime,
+      'active': day.active,
+    };
+  }
+
+  /// Converts this DTO to [OperatingHoursDay].
+  OperatingHoursDay toDomain() => OperatingHoursDay(
+        dayOfWeek: dayOfWeek,
+        openTime: openTime,
+        closeTime: closeTime,
+        active: active,
+      );
+}
+
+/// Wire DTO representing an operating hour holiday or special-date exception.
+class OperatingHoursExceptionDto {
+  /// The exception identifier.
+  final String id;
+
+  /// The ISO date (`YYYY-MM-DD`).
+  final String date;
+
+  /// Whether closed for the entire date.
+  final bool closed;
+
+  /// Optional opening time.
+  final String? openTime;
+
+  /// Optional closing time.
+  final String? closeTime;
+
+  /// Optional reason text.
+  final String? reason;
+
+  /// Creates an [OperatingHoursExceptionDto].
+  const OperatingHoursExceptionDto({
+    required this.id,
+    required this.date,
+    required this.closed,
+    this.openTime,
+    this.closeTime,
+    this.reason,
+  });
+
+  /// Deserializes [json] into an [OperatingHoursExceptionDto].
+  factory OperatingHoursExceptionDto.fromJson(Map<String, dynamic> json) {
+    return OperatingHoursExceptionDto(
+      id: (json['id'] ?? '').toString(),
+      date: (json['date'] ?? '').toString(),
+      closed: json['closed'] as bool? ?? true,
+      openTime: json['openTime']?.toString(),
+      closeTime: json['closeTime']?.toString(),
+      reason: json['reason']?.toString(),
+    );
+  }
+
+  /// Converts this DTO to [OperatingHoursException].
+  OperatingHoursException toDomain() => OperatingHoursException(
+        id: id,
+        date: date,
+        closed: closed,
+        openTime: openTime,
+        closeTime: closeTime,
+        reason: reason,
+      );
+}
+
+/// Wire DTO representing an `EffectiveAvailability` payload.
+class EffectiveAvailabilityDto {
+  /// Branch identifier.
+  final String branchId;
+
+  /// ISO date (`YYYY-MM-DD`).
+  final String date;
+
+  /// Whether the branch is open on [date].
+  final bool open;
+
+  /// Effective opening time.
+  final String? openTime;
+
+  /// Effective closing time.
+  final String? closeTime;
+
+  /// Resolution source (`BRANCH_EXCEPTION`, `WORKSHOP_SCHEDULE`, etc.).
+  final String source;
+
+  /// Optional closure reason.
+  final String? reason;
+
+  /// Creates an [EffectiveAvailabilityDto].
+  const EffectiveAvailabilityDto({
+    required this.branchId,
+    required this.date,
+    required this.open,
+    this.openTime,
+    this.closeTime,
+    required this.source,
+    this.reason,
+  });
+
+  /// Deserializes [json] into an [EffectiveAvailabilityDto].
+  factory EffectiveAvailabilityDto.fromJson(Map<String, dynamic> json) {
+    return EffectiveAvailabilityDto(
+      branchId: (json['branchId'] ?? '').toString(),
+      date: (json['date'] ?? '').toString(),
+      open: json['open'] as bool? ?? false,
+      openTime: json['openTime']?.toString(),
+      closeTime: json['closeTime']?.toString(),
+      source: (json['source'] ?? 'WORKSHOP_SCHEDULE').toString(),
+      reason: json['reason']?.toString(),
+    );
+  }
+
+  /// Converts this DTO to [EffectiveAvailability].
+  EffectiveAvailability toDomain() => EffectiveAvailability(
+        branchId: branchId,
+        date: date,
+        open: open,
+        openTime: openTime,
+        closeTime: closeTime,
+        source: source,
+        reason: reason,
+      );
+}

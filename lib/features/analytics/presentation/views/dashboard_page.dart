@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
-import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
@@ -11,8 +10,8 @@ import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/controllers/dashboard_view_model.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/widgets/dtc_alert_banner.dart';
-import 'package:mobile_application_driveos/features/auth/application/auth_application.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 
 /// Workshop administrator analytics and operational overview dashboard.
 class DashboardPage extends StatefulWidget {
@@ -57,17 +56,6 @@ class _DashboardPageState extends State<DashboardPage> {
     });
   }
 
-  Future<void> _signOut() async {
-    if (getIt.isRegistered<Logout>()) {
-      await getIt<Logout>()();
-    } else if (getIt.isRegistered<SessionStorage>()) {
-      await getIt<SessionStorage>().clearSession();
-    }
-    if (mounted) {
-      context.go('/login');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -102,10 +90,8 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                   onPressed: () => context.go('/branches'),
                 ),
-                IconButton(
-                  tooltip: loc.translate('sign_out'),
-                  icon: const Icon(Icons.logout_rounded, color: Colors.white),
-                  onPressed: _signOut,
+                DriveOSProfileAvatarButton(
+                  tooltip: loc.translate('profile_title'),
                 ),
               ],
             ),
