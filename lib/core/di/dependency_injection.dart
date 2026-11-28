@@ -22,6 +22,7 @@ import 'package:mobile_application_driveos/features/core/presentation/controller
 import 'package:mobile_application_driveos/features/customer/presentation/controllers/customer_home_view_model.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/controllers/dashboard_view_model.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/controllers/employee_dashboard_view_model.dart';
+import 'package:mobile_application_driveos/features/billing/presentation/controllers/billing_view_model.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_order_detail_view_model.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_orders_view_model.dart';
 import 'package:mobile_application_driveos/features/fleet/presentation/controllers/appointments_view_model.dart';
@@ -756,6 +757,17 @@ void setupDependencies() {
         getMyProfileContext: getIt<GetMyProfileContext>(),
         uploadMyProfileImage: getIt<UploadMyProfileImage>(),
         sessionStorage: getIt<SessionStorage>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<BillingViewModel>()) {
+    getIt.registerFactory<BillingViewModel>(
+      () => BillingViewModel(
+        manageQuotes: getIt<ManageQuotes>(),
+        manageCheckouts: getIt<ManageCheckouts>(),
+        manageVouchers: getIt<ManageVouchers>(),
+        sessionStorage: getIt<SessionStorage>(),
+        eventBus: getIt<DomainEventBus>(),
       ),
     );
   }
