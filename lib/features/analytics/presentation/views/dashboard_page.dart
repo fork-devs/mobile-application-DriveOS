@@ -7,9 +7,10 @@ import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
-import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/controllers/dashboard_view_model.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/widgets/dtc_alert_banner.dart';
+import 'package:mobile_application_driveos/features/analytics/presentation/widgets/kpi_metric_card.dart';
+import 'package:mobile_application_driveos/features/analytics/presentation/widgets/revenue_trend_chart.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 
@@ -120,21 +121,27 @@ class _DashboardPageState extends State<DashboardPage> {
                           Row(
                             children: [
                               Expanded(
-                                child: _AdminKpiCard(
-                                  label: loc.translate('total_revenue'),
+                                child: KpiMetricCard(
+                                  title: loc.translate('total_revenue'),
                                   value:
                                       'S/ ${totalRevenue.toStringAsFixed(0)}',
+                                  numericValue: totalRevenue,
+                                  valueFormatter: (v) =>
+                                      'S/ ${v.toStringAsFixed(0)}',
                                   icon: Icons.payments_outlined,
-                                  color: DriveOSColors.primaryBlue,
+                                  accentColor: DriveOSColors.primaryBlue,
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: _AdminKpiCard(
-                                  label: loc.translate('completed_orders'),
+                                child: KpiMetricCard(
+                                  title: loc.translate('completed_orders'),
                                   value: '$completedOrders',
+                                  numericValue: completedOrders.toDouble(),
+                                  valueFormatter: (v) =>
+                                      v.round().toString(),
                                   icon: Icons.task_alt_rounded,
-                                  color: DriveOSColors.preventiveGreen,
+                                  accentColor: DriveOSColors.preventiveGreen,
                                   onTap: widget.onNavigateToOrders,
                                 ),
                               ),
@@ -144,21 +151,27 @@ class _DashboardPageState extends State<DashboardPage> {
                           Row(
                             children: [
                               Expanded(
-                                child: _AdminKpiCard(
-                                  label: loc.translate('appointments_count'),
+                                child: KpiMetricCard(
+                                  title: loc.translate('appointments_count'),
                                   value: '$appointmentsCount',
+                                  numericValue: appointmentsCount.toDouble(),
+                                  valueFormatter: (v) =>
+                                      v.round().toString(),
                                   icon: Icons.calendar_month_outlined,
-                                  color: DriveOSColors.secondaryTeal,
+                                  accentColor: DriveOSColors.secondaryTeal,
                                   onTap: widget.onNavigateToAppointments,
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: _AdminKpiCard(
-                                  label: loc.translate('low_stock_alerts'),
+                                child: KpiMetricCard(
+                                  title: loc.translate('low_stock_alerts'),
                                   value: '$lowStockCount',
+                                  numericValue: lowStockCount.toDouble(),
+                                  valueFormatter: (v) =>
+                                      v.round().toString(),
                                   icon: Icons.inventory_2_outlined,
-                                  color: DriveOSColors.severityAmber,
+                                  accentColor: DriveOSColors.severityAmber,
                                   onTap: widget.onNavigateToInventory,
                                 ),
                               ),
@@ -222,48 +235,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                           if (vm.revenueTrend.isNotEmpty) ...[
                             const SizedBox(height: 22),
-                            Text(
-                              loc.translate('revenue_trend'),
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: DriveOSColors.graphiteText,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            ...vm.revenueTrend.take(6).map(
-                                  (point) => Container(
-                                    margin: const EdgeInsets.only(bottom: 10),
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: DriveOSColors.borderSlate,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          point.period,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: DriveOSColors.graphiteText,
-                                          ),
-                                        ),
-                                        Text(
-                                          'S/ ${point.grossRevenue.toStringAsFixed(2)}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            color: DriveOSColors.primaryBlue,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                            RevenueTrendChart(points: vm.revenueTrend),
                           ],
                         ],
                       ),
@@ -272,70 +244,6 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         );
       },
-    );
-  }
-}
-
-class _AdminKpiCard extends StatelessWidget {
-  const _AdminKpiCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return DriveOSTactileCard(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: DriveOSColors.borderSlate),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: color, size: 20),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: DriveOSColors.graphiteText,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: DriveOSColors.graphiteText.withValues(alpha: 0.65),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
