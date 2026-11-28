@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
-import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
@@ -11,7 +10,6 @@ import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/controllers/dashboard_view_model.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/widgets/dtc_alert_banner.dart';
-import 'package:mobile_application_driveos/features/auth/application/auth_application.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 
@@ -56,17 +54,6 @@ class _DashboardPageState extends State<DashboardPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _viewModel.init();
     });
-  }
-
-  Future<void> _signOut() async {
-    if (getIt.isRegistered<Logout>()) {
-      await getIt<Logout>()();
-    } else if (getIt.isRegistered<SessionStorage>()) {
-      await getIt<SessionStorage>().clearSession();
-    }
-    if (mounted) {
-      context.go('/login');
-    }
   }
 
   @override

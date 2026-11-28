@@ -36,7 +36,7 @@ class ProfileViewModel extends ChangeNotifier {
   String get activeWorkshopId => _sessionStorage.activeWorkshopId ?? '';
 
   /// Signed-in user email from [SessionStorage].
-  String get email => _sessionStorage.username ?? '';
+  String get email => _sessionStorage.email ?? '';
 
   /// Signed-in user role codes.
   List<String> get roles =>
