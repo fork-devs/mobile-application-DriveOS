@@ -246,11 +246,13 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                             );
                             if (ok && sheetCtx.mounted) {
                               Navigator.of(sheetCtx).pop();
-                              DriveOSToast.show(
-                                this.context,
-                                loc.translate('appointment_booked'),
-                                type: DriveOSToastType.success,
-                              );
+                              if (mounted) {
+                                DriveOSToast.show(
+                                  this.context,
+                                  loc.translate('appointment_booked'),
+                                  type: DriveOSToastType.success,
+                                );
+                              }
                             }
                           },
                     child: Text(loc.translate('confirm')),
