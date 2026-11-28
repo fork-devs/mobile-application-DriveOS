@@ -6,6 +6,9 @@ enum LogoSize {
   /// Compact header variant.
   small(44, 18, 12),
 
+  /// Balanced auth header variant.
+  auth(58, 22, 13),
+
   /// Standard card/modal variant.
   medium(72, 26, 14),
 
