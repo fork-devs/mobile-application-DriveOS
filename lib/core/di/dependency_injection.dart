@@ -253,6 +253,12 @@ void setupDependencies() {
     );
   }
 
+  if (!getIt.isRegistered<ManageOperatingHours>()) {
+    getIt.registerLazySingleton<ManageOperatingHours>(
+      () => ManageOperatingHours(getIt<CoreRepository>()),
+    );
+  }
+
   if (!getIt.isRegistered<CreateBranch>()) {
     getIt.registerLazySingleton<CreateBranch>(
       () => CreateBranch(getIt<CoreRepository>()),
