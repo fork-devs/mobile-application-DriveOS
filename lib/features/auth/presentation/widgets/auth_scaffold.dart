@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mesh_gradient/mesh_gradient.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
@@ -36,23 +37,47 @@ class AuthScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final screenHeight = MediaQuery.of(context).size.height;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context) ||
+        WidgetsBinding.instance.runtimeType
+            .toString()
+            .contains('TestWidgetsFlutterBinding');
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF081C3A),
-              Color(0xFF0F2D5E),
-              Color(0xFF163E7A),
-            ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF081C3A),
+                    Color(0xFF0F2D5E),
+                    Color(0xFF163E7A),
+                  ],
+                ),
+              ),
+              child: AnimatedMeshGradient(
+                colors: const [
+                  Color(0xFF081C3A),
+                  Color(0xFF0F2D5E),
+                  DriveOSColors.primaryBlue,
+                  DriveOSColors.accentSkyBlue,
+                ],
+                options: AnimatedMeshGradientOptions(
+                  frequency: 3.5,
+                  amplitude: 22,
+                  speed: 1.8,
+                  grain: 0.08,
+                ),
+                seed: disableAnimations ? 1.0 : null,
+              ),
+            ),
           ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
+          SafeArea(
+            bottom: false,
+            child: Column(
             children: [
               Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -163,6 +188,7 @@ class AuthScaffold extends StatelessWidget {
             ],
           ),
         ),
+        ],
       ),
     );
   }
