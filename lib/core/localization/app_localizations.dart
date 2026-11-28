@@ -262,6 +262,11 @@ class AppLocalizations {
       'search_customers': 'Search by name or document...',
       'no_customers': 'No customers found',
       'add_customer': 'Add customer',
+      'batches_title': 'FIFO Stock Batches',
+      'no_batches': 'No batches registered yet',
+      'add_batch': 'Register batch',
+      'minimum_stock_label': 'Min stock',
+      'current_stock_label': 'Current stock',
     },
     'es': {
       'app_title': 'DriveOS Workshop',
@@ -480,6 +485,11 @@ class AppLocalizations {
       'search_customers': 'Buscar por nombre o documento...',
       'no_customers': 'No se encontraron clientes',
       'add_customer': 'Agregar cliente',
+      'batches_title': 'Lotes FIFO en Stock',
+      'no_batches': 'Aún no hay lotes registrados',
+      'add_batch': 'Registrar lote',
+      'minimum_stock_label': 'Stock mínimo',
+      'current_stock_label': 'Stock actual',
     },
   };
 

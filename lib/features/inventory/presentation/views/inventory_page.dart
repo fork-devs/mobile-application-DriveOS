@@ -10,6 +10,7 @@ import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/inventory/domain/inventory_domain.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/controllers/inventory_view_model.dart';
+import 'package:mobile_application_driveos/features/inventory/presentation/views/product_detail_page.dart';
 
 /// Workshop branch inventory catalog page with search, category chips,
 /// low-stock filter, and product creation.
@@ -254,8 +255,25 @@ class _InventoryPageState extends State<InventoryPage> {
                                   itemCount: items.length,
                                   separatorBuilder: (_, _) =>
                                       const SizedBox(height: 12),
-                                  itemBuilder: (context, index) =>
-                                      _ProductCard(product: items[index]),
+                                  itemBuilder: (context, index) {
+                                    final item = items[index];
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(16),
+                                      onTap: () async {
+                                        await Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => ProductDetailPage(
+                                              initialProduct: item,
+                                            ),
+                                          ),
+                                        );
+                                        if (mounted) {
+                                          await vm.loadProducts();
+                                        }
+                                      },
+                                      child: _ProductCard(product: item),
+                                    );
+                                  },
                                 ),
                               ),
                   ),
