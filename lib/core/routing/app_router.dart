@@ -14,6 +14,7 @@ import 'package:mobile_application_driveos/features/core/presentation/views/oper
 import 'package:mobile_application_driveos/features/core/presentation/views/profile_page.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/views/customer_home_page.dart';
 import 'package:mobile_application_driveos/features/main/presentation/main_page.dart';
+import 'package:mobile_application_driveos/features/operations/presentation/views/services_catalog_page.dart';
 
 /// Builds the declarative [GoRouter] configuration for DriveOS Mobile.
 class AppRouter {
@@ -70,6 +71,12 @@ class AppRouter {
         GoRoute(
           path: '/billing',
           builder: (context, state) => const BillingDashboardPage(),
+        ),
+        GoRoute(
+          path: '/services-catalog',
+          builder: (context, state) => ServicesCatalogPage(
+            branchId: state.uri.queryParameters['branchId'],
+          ),
         ),
       ],
     );

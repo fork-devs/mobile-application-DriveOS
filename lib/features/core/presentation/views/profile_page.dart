@@ -184,6 +184,33 @@ class _ProfilePageState extends State<ProfilePage> {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            ListTile(
+                              tileColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: const BorderSide(
+                                  color: DriveOSColors.borderSlate,
+                                ),
+                              ),
+                              leading: const Icon(
+                                Icons.home_repair_service_outlined,
+                                color: DriveOSColors.primaryBlue,
+                              ),
+                              title: Text(
+                                loc.translate('services_catalog_title'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: Text(
+                                loc.translate('services_catalog_subtitle'),
+                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () => context.push(
+                                '/services-catalog?branchId=${vm.activeBranchId}',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                           ],
                           ValueListenableBuilder<Locale>(
                             valueListenable: appLocaleNotifier,
