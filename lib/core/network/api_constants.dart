@@ -77,6 +77,40 @@ class ApiConstants {
   static String branchSubscription(String branchId) =>
       '/api/v1/branches/$branchId/subscription';
 
+  /// Returns the workshop weekly operating hours endpoint for [workshopId].
+  static String workshopOperatingHours(String workshopId) =>
+      '/api/v1/workshops/$workshopId/operating-hours';
+
+  /// Returns the workshop operating hour exceptions endpoint for [workshopId].
+  static String workshopOperatingHoursExceptions(String workshopId) =>
+      '/api/v1/workshops/$workshopId/operating-hours/exceptions';
+
+  /// Returns a workshop operating hour exception endpoint.
+  static String workshopOperatingHoursExceptionById(
+    String workshopId,
+    String exceptionId,
+  ) =>
+      '/api/v1/workshops/$workshopId/operating-hours/exceptions/$exceptionId';
+
+  /// Returns the branch effective weekly operating hours endpoint for [branchId].
+  static String branchOperatingHours(String branchId) =>
+      '/api/v1/branches/$branchId/operating-hours';
+
+  /// Returns the branch operating hour exceptions endpoint for [branchId].
+  static String branchOperatingHoursExceptions(String branchId) =>
+      '/api/v1/branches/$branchId/operating-hours/exceptions';
+
+  /// Returns a branch operating hour exception endpoint.
+  static String branchOperatingHoursExceptionById(
+    String branchId,
+    String exceptionId,
+  ) =>
+      '/api/v1/branches/$branchId/operating-hours/exceptions/$exceptionId';
+
+  /// Returns the branch effective availability endpoint for [branchId].
+  static String branchAvailability(String branchId) =>
+      '/api/v1/branches/$branchId/availability';
+
   /// Returns the owner profile endpoint for [ownerId].
   static String ownerById(String ownerId) => '/api/v1/owners/$ownerId';
 
