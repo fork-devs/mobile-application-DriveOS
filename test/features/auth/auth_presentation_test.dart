@@ -94,7 +94,7 @@ void main() {
 
     expect(find.byKey(const Key('login_email_input')), findsOneWidget);
     expect(find.byKey(const Key('login_password_input')), findsOneWidget);
-    expect(find.byKey(const Key('login_tenant_input')), findsOneWidget);
+    expect(find.byKey(const Key('login_tenant_input')), findsNothing);
 
     await tester.enterText(
       find.byKey(const Key('login_email_input')),

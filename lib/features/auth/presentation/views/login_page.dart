@@ -23,14 +23,12 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _tenantController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
-    _tenantController.dispose();
     super.dispose();
   }
 
@@ -41,7 +39,6 @@ class _LoginPageState extends State<LoginPage> {
     final success = await widget.viewModel.login(
       email: _emailController.text,
       password: _passwordController.text,
-      tenantId: _tenantController.text,
     );
 
     if (success && mounted) {
@@ -115,7 +112,8 @@ class _LoginPageState extends State<LoginPage> {
                   key: const Key('login_password_input'),
                   controller: _passwordController,
                   obscureText: vm.obscurePassword,
-                  textInputAction: TextInputAction.next,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _handleLogin(),
                   decoration: authInputDecoration(
                     hintText: loc.translate('password_hint'),
                     prefixIcon: Icons.lock_outline_rounded,
@@ -137,26 +135,6 @@ class _LoginPageState extends State<LoginPage> {
                     }
                     return null;
                   },
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  loc.translate('tenant_id'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: DriveOSColors.graphiteText,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  key: const Key('login_tenant_input'),
-                  controller: _tenantController,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _handleLogin(),
-                  decoration: authInputDecoration(
-                    hintText: loc.translate('tenant_id_hint'),
-                    prefixIcon: Icons.apartment_outlined,
-                  ),
                 ),
                 const SizedBox(height: 8),
                 Align(
