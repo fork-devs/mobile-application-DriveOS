@@ -11,6 +11,7 @@ import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
 import 'package:mobile_application_driveos/features/iot/presentation/controllers/telemetry_view_model.dart';
+import 'package:mobile_application_driveos/features/iot/presentation/views/dtc_detail_page.dart';
 
 /// Workshop IoT & OBD2 telemetry dashboard showing registered devices, active
 /// vehicle links, and severity-filtered DTC alerts.
@@ -214,8 +215,21 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                                   itemCount: vm.dtcAlerts.length,
                                   separatorBuilder: (_, _) =>
                                       const SizedBox(height: 12),
-                                  itemBuilder: (context, index) =>
-                                      _DtcAlertCard(alert: vm.dtcAlerts[index]),
+                                  itemBuilder: (context, index) {
+                                    final alert = vm.dtcAlerts[index];
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(16),
+                                      onTap: () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                DtcDetailPage(alert: alert),
+                                          ),
+                                        );
+                                      },
+                                      child: _DtcAlertCard(alert: alert),
+                                    );
+                                  },
                                 ),
                               ),
                   ),
