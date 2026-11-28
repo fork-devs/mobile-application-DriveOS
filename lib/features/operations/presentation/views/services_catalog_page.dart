@@ -9,7 +9,6 @@ import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
-import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/operations/application/usecases/manage_services.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 
@@ -203,9 +202,9 @@ class _ServicesCatalogPageState extends State<ServicesCatalogPage> {
                 padding: EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    DriveOSSkeletonBox(height: 76, radius: 16),
+                    DriveOSSkeletonBox(height: 76),
                     SizedBox(height: 12),
-                    DriveOSSkeletonBox(height: 76, radius: 16),
+                    DriveOSSkeletonBox(height: 76),
                   ],
                 ),
               )
@@ -222,9 +221,24 @@ class _ServicesCatalogPageState extends State<ServicesCatalogPage> {
                     ),
                   )
                 : _services.isEmpty
-                    ? DriveOSEmptyState(
-                        icon: Icons.build_circle_outlined,
-                        title: loc.translate('no_services'),
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const DriveOSEmptyStateIcon(
+                              icon: Icons.build_circle_outlined,
+                              color: DriveOSColors.primaryBlue,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              loc.translate('no_services'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: DriveOSColors.graphiteText,
+                              ),
+                            ),
+                          ],
+                        ),
                       )
                     : DriveOSPullToRefresh(
                         onRefresh: _loadServices,

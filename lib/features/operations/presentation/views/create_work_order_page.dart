@@ -4,7 +4,6 @@ import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
-import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_orders_view_model.dart';
 
 /// Dedicated form page for opening a new workshop work order.
@@ -120,8 +119,7 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
                   const SizedBox(height: 24),
                   DriveOSPrimaryPillButton(
                     label: loc.translate('create_work_order_cta'),
-                    isLoading: vm.isLoading,
-                    onPressed: _submit,
+                    onPressed: vm.isLoading ? null : _submit,
                   ),
                 ],
               ),
