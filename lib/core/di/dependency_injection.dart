@@ -18,6 +18,7 @@ import 'package:mobile_application_driveos/features/core/infrastructure/remote/p
 import 'package:mobile_application_driveos/features/core/infrastructure/remote/workshop_api.dart';
 import 'package:mobile_application_driveos/features/core/infrastructure/repositories/core_repository_impl.dart';
 import 'package:mobile_application_driveos/features/core/presentation/controllers/branch_selection_view_model.dart';
+import 'package:mobile_application_driveos/features/core/presentation/controllers/profile_view_model.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/controllers/customer_home_view_model.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/controllers/dashboard_view_model.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/controllers/employee_dashboard_view_model.dart';
@@ -742,6 +743,15 @@ void setupDependencies() {
         manageTelemetry: getIt<ManageTelemetryAndDiagnostics>(),
         sessionStorage: getIt<SessionStorage>(),
         eventBus: getIt<DomainEventBus>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<ProfileViewModel>()) {
+    getIt.registerFactory<ProfileViewModel>(
+      () => ProfileViewModel(
+        getMyProfileContext: getIt<GetMyProfileContext>(),
+        uploadMyProfileImage: getIt<UploadMyProfileImage>(),
+        sessionStorage: getIt<SessionStorage>(),
       ),
     );
   }

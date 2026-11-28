@@ -14,6 +14,7 @@ import 'package:mobile_application_driveos/features/analytics/presentation/contr
 import 'package:mobile_application_driveos/features/analytics/presentation/widgets/dtc_alert_banner.dart';
 import 'package:mobile_application_driveos/features/auth/application/auth_application.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 
 /// Personal operational dashboard for workshop technicians (`TECHNICIAN`).
 class EmployeeDashboardPage extends StatefulWidget {
@@ -79,10 +80,8 @@ class _EmployeeDashboardPageState extends State<EmployeeDashboardPage> {
               title: loc.translate('my_summary'),
               subtitle: vm.activeBranchName,
               actions: [
-                IconButton(
-                  tooltip: loc.translate('sign_out'),
-                  icon: const Icon(Icons.logout_rounded, color: Colors.white),
-                  onPressed: _signOut,
+                DriveOSProfileAvatarButton(
+                  tooltip: loc.translate('profile_title'),
                 ),
               ],
             ),
