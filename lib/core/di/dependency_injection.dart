@@ -2,6 +2,7 @@ import 'package:get_it/get_it.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/infrastructure/event/stream_domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/network/api_client.dart';
+import 'package:mobile_application_driveos/core/security/biometric_auth_service.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/auth/application/auth_application.dart';
 import 'package:mobile_application_driveos/features/auth/domain/auth_domain.dart';
@@ -769,6 +770,11 @@ void setupDependencies() {
         sessionStorage: getIt<SessionStorage>(),
         eventBus: getIt<DomainEventBus>(),
       ),
+    );
+  }
+  if (!getIt.isRegistered<BiometricAuthService>()) {
+    getIt.registerLazySingleton<BiometricAuthService>(
+      BiometricAuthService.new,
     );
   }
 }

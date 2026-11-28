@@ -5,6 +5,7 @@ import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/controllers/forgot_password_view_model.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/controllers/login_view_model.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/controllers/register_view_model.dart';
+import 'package:mobile_application_driveos/features/auth/presentation/views/biometric_lock_page.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/views/forgot_password_page.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/views/login_page.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/views/register_page.dart';
@@ -77,6 +78,10 @@ class AppRouter {
           builder: (context, state) => ServicesCatalogPage(
             branchId: state.uri.queryParameters['branchId'],
           ),
+        ),
+        GoRoute(
+          path: '/biometric-lock',
+          builder: (context, state) => const BiometricLockPage(),
         ),
       ],
     );
