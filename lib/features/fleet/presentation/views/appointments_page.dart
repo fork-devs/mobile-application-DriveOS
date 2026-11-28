@@ -13,6 +13,7 @@ import 'package:mobile_application_driveos/features/auth/presentation/widgets/au
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/fleet/presentation/controllers/appointments_view_model.dart';
 import 'package:mobile_application_driveos/features/fleet/presentation/views/customer_directory_page.dart';
+import 'package:mobile_application_driveos/features/fleet/presentation/widgets/date_strip_selector.dart';
 
 /// Workshop appointments agenda page with status tabs and lifecycle actions.
 class AppointmentsPage extends StatefulWidget {
@@ -44,6 +45,7 @@ class _AppointmentsPageState extends State<AppointmentsPage>
 
   late final AppointmentsViewModel _viewModel;
   late final TabController _tabController;
+  DateTime _selectedDate = DateTime.now();
 
   @override
   void initState() {
@@ -167,6 +169,10 @@ class _AppointmentsPageState extends State<AppointmentsPage>
             ),
             body: Column(
               children: [
+                DateStripSelector(
+                  selectedDate: _selectedDate,
+                  onDateSelected: (d) => setState(() => _selectedDate = d),
+                ),
                 DriveOSKanbanTabBar(
                   controller: _tabController,
                   tabs: [

@@ -6,9 +6,9 @@ import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
-import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
 import 'package:mobile_application_driveos/features/iot/application/iot_application.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
+import 'package:mobile_application_driveos/features/iot/presentation/widgets/sensor_gauge_card.dart';
 
 /// Live OBD2 telemetry snapshot monitor displaying engine RPM, coolant
 /// temperature, vehicle speed, fuel level, and battery voltage for a vehicle.
@@ -129,106 +129,84 @@ class _LiveSensorsMonitorPageState extends State<LiveSensorsMonitorPage> {
                       )
                     : DriveOSPullToRefresh(
                         onRefresh: _loadLatest,
-                        child: ListView(
+                        child: GridView.count(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 1.08,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(16),
                           children: [
-                            _SensorMetricCard(
+                            SensorGaugeCard(
+                              sensorName: 'Engine RPM',
+                              formattedValue: '${snapshot.rpm} RPM',
+                              value: snapshot.rpm.toDouble(),
+                              normalMin: 600,
+                              normalMax: 6500,
+                              unit: 'RPM',
                               icon: Icons.speed_rounded,
-                              label: 'Engine RPM',
-                              value: '${snapshot.rpm} RPM',
-                              color: DriveOSColors.primaryBlue,
+                              statusColor: snapshot.rpm > 5500
+                                  ? DriveOSColors.severityCrimson
+                                  : DriveOSColors.primaryBlue,
+                              isWarning: snapshot.rpm > 5500,
                             ),
-                            const SizedBox(height: 10),
-                            _SensorMetricCard(
-                              icon: Icons.thermostat_rounded,
-                              label: 'Coolant Temp',
-                              value:
+                            SensorGaugeCard(
+                              sensorName: 'Coolant Temp',
+                              formattedValue:
                                   '${snapshot.coolantTempC.toStringAsFixed(1)} °C',
-                              color: snapshot.coolantTempC > 100
+                              value: snapshot.coolantTempC,
+                              normalMin: 70,
+                              normalMax: 105,
+                              unit: '°C',
+                              icon: Icons.thermostat_rounded,
+                              statusColor: snapshot.coolantTempC > 100
                                   ? DriveOSColors.severityCrimson
                                   : DriveOSColors.preventiveGreen,
+                              isWarning: snapshot.coolantTempC > 100,
                             ),
-                            const SizedBox(height: 10),
-                            _SensorMetricCard(
-                              icon: Icons.directions_car_outlined,
-                              label: 'Speed',
-                              value:
+                            SensorGaugeCard(
+                              sensorName: 'Speed',
+                              formattedValue:
                                   '${snapshot.speedKmh.toStringAsFixed(1)} km/h',
-                              color: DriveOSColors.accentSkyBlue,
+                              value: snapshot.speedKmh,
+                              normalMin: 0,
+                              normalMax: 180,
+                              unit: 'km/h',
+                              icon: Icons.directions_car_outlined,
+                              statusColor: DriveOSColors.accentSkyBlue,
                             ),
-                            const SizedBox(height: 10),
-                            _SensorMetricCard(
-                              icon: Icons.local_gas_station_outlined,
-                              label: 'Fuel Level',
-                              value:
+                            SensorGaugeCard(
+                              sensorName: 'Fuel Level',
+                              formattedValue:
                                   '${snapshot.fuelLevelPercent.toStringAsFixed(0)} %',
-                              color: const Color(0xFFF59E0B),
+                              value: snapshot.fuelLevelPercent,
+                              normalMin: 15,
+                              normalMax: 100,
+                              unit: '%',
+                              icon: Icons.local_gas_station_outlined,
+                              statusColor: snapshot.fuelLevelPercent < 15
+                                  ? DriveOSColors.severityCrimson
+                                  : const Color(0xFFF59E0B),
+                              isWarning: snapshot.fuelLevelPercent < 15,
                             ),
-                            if (snapshot.batteryVoltage != null) ...[
-                              const SizedBox(height: 10),
-                              _SensorMetricCard(
-                                icon: Icons.battery_charging_full_rounded,
-                                label: 'Battery Voltage',
-                                value:
+                            if (snapshot.batteryVoltage != null)
+                              SensorGaugeCard(
+                                sensorName: 'Battery Voltage',
+                                formattedValue:
                                     '${snapshot.batteryVoltage!.toStringAsFixed(2)} V',
-                                color: DriveOSColors.preventiveGreen,
+                                value: snapshot.batteryVoltage!,
+                                normalMin: 12,
+                                normalMax: 15,
+                                unit: 'V',
+                                icon: Icons.battery_charging_full_rounded,
+                                statusColor: snapshot.batteryVoltage! < 12.0
+                                    ? DriveOSColors.severityCrimson
+                                    : DriveOSColors.preventiveGreen,
+                                isWarning: snapshot.batteryVoltage! < 12.0,
                               ),
-                            ],
                           ],
                         ),
                       ),
-      ),
-    );
-  }
-}
-
-class _SensorMetricCard extends StatelessWidget {
-  const _SensorMetricCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return DriveOSTactileCard(
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: color),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                color: DriveOSColors.graphiteText,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-        ],
       ),
     );
   }
