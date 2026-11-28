@@ -1,5 +1,5 @@
+import 'package:constellation_particles/constellation_particles.dart';
 import 'package:flutter/material.dart';
-import 'package:mesh_gradient/mesh_gradient.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
@@ -58,20 +58,28 @@ class AuthScaffold extends StatelessWidget {
                   ],
                 ),
               ),
-              child: AnimatedMeshGradient(
-                colors: const [
-                  Color(0xFF081C3A),
-                  Color(0xFF0F2D5E),
-                  DriveOSColors.primaryBlue,
-                  DriveOSColors.accentSkyBlue,
-                ],
-                options: AnimatedMeshGradientOptions(
-                  frequency: 3.5,
-                  amplitude: 22,
-                  speed: 1.8,
-                  grain: 0.08,
+              child: disableAnimations
+                  ? null
+                  : ConstellationParticles(
+                      particleCount: 42,
+                      color: DriveOSColors.accentSkyBlue.withValues(alpha: 0.55),
+                      speed: 0.55,
+                      connectionDistance: 105.0,
+                      touchReactive: true,
+                    ),
+            ),
+          ),
+          Positioned(
+            top: -50,
+            right: -40,
+            child: IgnorePointer(
+              child: Container(
+                width: 190,
+                height: 190,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: DriveOSColors.accentSkyBlue.withValues(alpha: 0.09),
                 ),
-                seed: disableAnimations ? 1.0 : null,
               ),
             ),
           ),
