@@ -37,6 +37,9 @@ class GetVehicles {
   /// Lists all vehicles in the active tenant.
   Future<List<Vehicle>> call() => _repository.getVehicles();
 
+  /// Lists vehicles belonging to the authenticated customer (`/vehicles/me`).
+  Future<List<Vehicle>> mine() => _repository.getMyVehicles();
+
   /// Fetches a vehicle by [vehicleId].
   Future<Vehicle> byId(String vehicleId) =>
       _repository.getVehicleById(vehicleId);

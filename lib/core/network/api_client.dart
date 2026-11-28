@@ -260,16 +260,33 @@ class ApiClient {
     });
   }
 
-  /// Uploads a file via `multipart/form-data` POST to [path].
+  /// Uploads a file via `multipart/form-data` PUT to [path].
+  Future<dynamic> multipartPut(
+    String path, {
+    required String filePath,
+    String fieldName = 'file',
+    Map<String, String>? fields,
+  }) =>
+      multipartPost(
+        path,
+        filePath: filePath,
+        fieldName: fieldName,
+        fields: fields,
+        method: 'PUT',
+      );
+
+  /// Uploads a file via `multipart/form-data` [method] (defaults to `POST`)
+  /// to [path].
   Future<dynamic> multipartPost(
     String path, {
     required String filePath,
     String fieldName = 'file',
     Map<String, String>? fields,
+    String method = 'POST',
   }) async {
     final uri = _buildUri(path);
     return _executeWithRefresh(path, () async {
-      final request = http.MultipartRequest('POST', uri);
+      final request = http.MultipartRequest(method, uri);
       final token = await sessionStorage.getAccessToken();
       if (token != null && token.isNotEmpty) {
         request.headers[HttpHeaders.authorizationHeader] = 'Bearer $token';

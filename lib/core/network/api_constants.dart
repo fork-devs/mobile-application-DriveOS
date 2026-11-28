@@ -122,6 +122,7 @@ class ApiConstants {
   static const String appointments = '/api/v1/appointments';
   static const String customers = '/api/v1/customers';
   static const String vehicles = '/api/v1/vehicles';
+  static const String vehiclesMe = '/api/v1/vehicles/me';
   static const String customerRegistrations = '/api/v1/customer-registrations';
   static const String employeeRegistrations = '/api/v1/employee-registrations';
   static const String employeeRegistrationRequestJoin =

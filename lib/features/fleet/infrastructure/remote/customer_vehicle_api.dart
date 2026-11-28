@@ -124,6 +124,15 @@ class CustomerVehicleApi {
         .toList();
   }
 
+  /// Lists vehicles owned by the authenticated customer (`/vehicles/me`).
+  Future<List<VehicleDto>> getMyVehicles() async {
+    final response = await _apiClient.get(ApiConstants.vehiclesMe);
+    final list = response as List<dynamic>;
+    return list
+        .map((item) => VehicleDto.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
   /// Lists vehicles owned by [customerId].
   Future<List<VehicleDto>> getVehiclesByCustomer(String customerId) async {
     final response = await _apiClient.get(
@@ -170,7 +179,7 @@ class CustomerVehicleApi {
     required String vehicleId,
     required String filePath,
   }) async {
-    final response = await _apiClient.multipartPost(
+    final response = await _apiClient.multipartPut(
       ApiConstants.vehicleImage(vehicleId),
       filePath: filePath,
     );

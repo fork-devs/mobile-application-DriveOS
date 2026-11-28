@@ -203,6 +203,12 @@ class FleetRepositoryImpl implements FleetRepository {
   }
 
   @override
+  Future<List<Vehicle>> getMyVehicles() async {
+    final dtos = await _customerVehicleApi.getMyVehicles();
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
   Future<List<Vehicle>> getVehiclesByCustomer(String customerId) async {
     final dtos = await _customerVehicleApi.getVehiclesByCustomer(customerId);
     return dtos.map((dto) => dto.toDomain()).toList();
