@@ -3,6 +3,7 @@ import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_photo_gallery_viewer.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_top_progress_bar.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
@@ -237,25 +238,65 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          ...vm.evidences.map(
-                            (e) => Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
+                          ...vm.evidences.asMap().entries.map(
+                            (entry) {
+                              final idx = entry.key;
+                              final e = entry.value;
+                              final imageUrls = vm.evidences
+                                  .map((ev) => ev.imageUrl)
+                                  .where((u) => u.isNotEmpty)
+                                  .toList();
+                              return InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: DriveOSColors.borderSlate,
+                                onTap: e.imageUrl.isEmpty
+                                    ? null
+                                    : () => DriveOSPhotoGalleryViewer.open(
+                                          context,
+                                          imageUrls: imageUrls,
+                                          initialIndex: idx.clamp(
+                                            0,
+                                            imageUrls.length - 1,
+                                          ),
+                                          title: e.stage,
+                                        ),
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: DriveOSColors.borderSlate,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.photo_library_outlined,
+                                        size: 18,
+                                        color: DriveOSColors.primaryBlue,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          '${e.stage}${e.caption != null ? ' · ${e.caption}' : ''}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            color: DriveOSColors.graphiteText,
+                                          ),
+                                        ),
+                                      ),
+                                      if (e.imageUrl.isNotEmpty)
+                                        const Icon(
+                                          Icons.open_in_full_rounded,
+                                          size: 16,
+                                          color: DriveOSColors.primaryBlue,
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              child: Text(
-                                '${e.stage}${e.caption != null ? ' · ${e.caption}' : ''}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: DriveOSColors.graphiteText,
-                                ),
-                              ),
-                            ),
+                              );
+                            },
                           ),
                         ],
                       ],
