@@ -14,6 +14,7 @@ import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dar
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_orders_view_model.dart';
+import 'package:mobile_application_driveos/features/operations/presentation/views/create_work_order_page.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/views/work_order_detail_page.dart';
 
 /// Filterable workshop work orders list for `WORKSHOP_ADMIN` and `TECHNICIAN`.
@@ -81,69 +82,6 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
     super.dispose();
   }
 
-  Future<void> _showOpenOrderDialog() async {
-    final customerController = TextEditingController();
-    final vehicleController = TextEditingController();
-    final diagnosisController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context).translate('new_work_order')),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: customerController,
-                decoration: const InputDecoration(labelText: 'Customer ID'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: vehicleController,
-                decoration: const InputDecoration(labelText: 'Vehicle ID'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: diagnosisController,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Diagnosis'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(AppLocalizations.of(context).translate('cancel')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final ok = await _viewModel.openOrder(
-                customerId: customerController.text,
-                vehicleId: vehicleController.text,
-                diagnosis: diagnosisController.text,
-              );
-              if (ok && dialogContext.mounted) {
-                Navigator.of(dialogContext).pop();
-              }
-            },
-            child: Text(AppLocalizations.of(context).translate('save')),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -158,7 +96,17 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
           floatingActionButton: _canCreateWorkOrder
               ? FloatingActionButton.extended(
                   key: const Key('fab_new_work_order'),
-                  onPressed: _showOpenOrderDialog,
+                  onPressed: () async {
+                    final created = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute<bool>(
+                        builder: (_) =>
+                            CreateWorkOrderPage(viewModel: _viewModel),
+                      ),
+                    );
+                    if (created == true && mounted) {
+                      await _viewModel.loadOrders();
+                    }
+                  },
                   icon: const Icon(Icons.add_rounded),
                   label: Text(loc.translate('new_work_order')),
                 )
