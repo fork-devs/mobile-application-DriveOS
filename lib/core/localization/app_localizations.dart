@@ -267,6 +267,11 @@ class AppLocalizations {
       'add_batch': 'Register batch',
       'minimum_stock_label': 'Min stock',
       'current_stock_label': 'Current stock',
+      'dtc_detail_title': 'DTC Fault Detail',
+      'open_work_order': 'Open Work Order',
+      'live_sensors_title': 'Live OBD2 Sensors',
+      'no_sensor_data': 'No telemetry snapshots recorded yet',
+      'view_live_sensors': 'View live sensors',
     },
     'es': {
       'app_title': 'DriveOS Workshop',
@@ -490,6 +495,11 @@ class AppLocalizations {
       'add_batch': 'Registrar lote',
       'minimum_stock_label': 'Stock mínimo',
       'current_stock_label': 'Stock actual',
+      'dtc_detail_title': 'Detalle de Falla DTC',
+      'open_work_order': 'Abrir Orden de Trabajo',
+      'live_sensors_title': 'Sensores OBD2 en Vivo',
+      'no_sensor_data': 'No hay lecturas de telemetría registradas',
+      'view_live_sensors': 'Ver sensores en vivo',
     },
   };
 
