@@ -247,6 +247,16 @@ class AppLocalizations {
       'service_price': 'Price (S/)',
       'create_work_order_title': 'New Work Order',
       'create_work_order_cta': 'Open Work Order',
+      'biometric_lock_title': 'Unlock DriveOS',
+      'biometric_unlock_button': 'Unlock with biometrics',
+      'biometric_switch_account': 'Switch account',
+      'biometric_unlock_cancelled':
+          'Verification cancelled. Tap the button to try again.',
+      'biometric_unlock_failed': 'Could not verify your identity.',
+      'biometric_prompt_fingerprint': 'Use your fingerprint to continue.',
+      'biometric_prompt_face': 'Use face recognition to continue.',
+      'biometric_prompt_generic':
+          'Use your fingerprint or face recognition to continue.',
     },
     'es': {
       'app_title': 'DriveOS Workshop',
@@ -450,6 +460,16 @@ class AppLocalizations {
       'service_price': 'Precio (S/)',
       'create_work_order_title': 'Nueva Orden de Trabajo',
       'create_work_order_cta': 'Abrir Orden de Trabajo',
+      'biometric_lock_title': 'Desbloquear DriveOS',
+      'biometric_unlock_button': 'Desbloquear con biometría',
+      'biometric_switch_account': 'Cambiar de cuenta',
+      'biometric_unlock_cancelled':
+          'Verificación cancelada. Toca el botón para intentar nuevamente.',
+      'biometric_unlock_failed': 'No se pudo verificar tu identidad.',
+      'biometric_prompt_fingerprint': 'Usa tu huella digital para continuar.',
+      'biometric_prompt_face': 'Usa tu reconocimiento facial para continuar.',
+      'biometric_prompt_generic':
+          'Usa tu huella digital o reconocimiento facial para continuar.',
     },
   };
 
