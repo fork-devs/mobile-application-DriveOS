@@ -210,6 +210,14 @@ class _DashboardPageState extends State<DashboardPage> {
                                 label: Text(loc.translate('telemetry_tab')),
                                 onPressed: widget.onNavigateToIot,
                               ),
+                              ActionChip(
+                                avatar: const Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(loc.translate('billing_title')),
+                                onPressed: () => context.push('/billing'),
+                              ),
                             ],
                           ),
                           if (vm.revenueTrend.isNotEmpty) ...[
