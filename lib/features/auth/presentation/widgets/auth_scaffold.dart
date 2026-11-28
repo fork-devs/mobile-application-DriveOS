@@ -90,7 +90,7 @@ class AuthScaffold extends StatelessWidget {
                     if (showLogo) ...[
                       SizedBox(height: screenHeight < 700 ? 10 : 18),
                       const DriveOSLogo(
-                        size: LogoSize.large,
+                        size: LogoSize.medium,
                         isDark: true,
                       ),
                       const SizedBox(height: 8),
