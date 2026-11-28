@@ -257,6 +257,11 @@ class AppLocalizations {
       'biometric_prompt_face': 'Use face recognition to continue.',
       'biometric_prompt_generic':
           'Use your fingerprint or face recognition to continue.',
+      'customer_directory_title': 'Customer Directory',
+      'customer_directory_subtitle': 'Registered workshop customers',
+      'search_customers': 'Search by name or document...',
+      'no_customers': 'No customers found',
+      'add_customer': 'Add customer',
     },
     'es': {
       'app_title': 'DriveOS Workshop',
@@ -470,6 +475,11 @@ class AppLocalizations {
       'biometric_prompt_face': 'Usa tu reconocimiento facial para continuar.',
       'biometric_prompt_generic':
           'Usa tu huella digital o reconocimiento facial para continuar.',
+      'customer_directory_title': 'Directorio de Clientes',
+      'customer_directory_subtitle': 'Clientes registrados en el taller',
+      'search_customers': 'Buscar por nombre o documento...',
+      'no_customers': 'No se encontraron clientes',
+      'add_customer': 'Agregar cliente',
     },
   };
 

@@ -14,6 +14,7 @@ import 'package:mobile_application_driveos/features/core/presentation/views/bran
 import 'package:mobile_application_driveos/features/core/presentation/views/operating_hours_page.dart';
 import 'package:mobile_application_driveos/features/core/presentation/views/profile_page.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/views/customer_home_page.dart';
+import 'package:mobile_application_driveos/features/fleet/presentation/views/customer_directory_page.dart';
 import 'package:mobile_application_driveos/features/main/presentation/main_page.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/views/services_catalog_page.dart';
 
@@ -82,6 +83,10 @@ class AppRouter {
         GoRoute(
           path: '/biometric-lock',
           builder: (context, state) => const BiometricLockPage(),
+        ),
+        GoRoute(
+          path: '/customer-directory',
+          builder: (context, state) => const CustomerDirectoryPage(),
         ),
       ],
     );

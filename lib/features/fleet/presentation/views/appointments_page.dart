@@ -12,6 +12,7 @@ import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/fleet/presentation/controllers/appointments_view_model.dart';
+import 'package:mobile_application_driveos/features/fleet/presentation/views/customer_directory_page.dart';
 
 /// Workshop appointments agenda page with status tabs and lifecycle actions.
 class AppointmentsPage extends StatefulWidget {
@@ -150,6 +151,19 @@ class _AppointmentsPageState extends State<AppointmentsPage>
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: loc.translate('appointments_title'),
+              actions: [
+                IconButton(
+                  tooltip: loc.translate('customer_directory_title'),
+                  icon: const Icon(Icons.people_outline_rounded),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CustomerDirectoryPage(),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
             body: Column(
               children: [
