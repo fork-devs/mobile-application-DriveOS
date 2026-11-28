@@ -108,6 +108,11 @@ void main() {
     expect(find.text('S/ 12500'), findsOneWidget);
     expect(find.text('18'), findsOneWidget);
     expect(find.text('Active DTC Alerts (2)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('2026-11'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('2026-11'), findsOneWidget);
   });
 
