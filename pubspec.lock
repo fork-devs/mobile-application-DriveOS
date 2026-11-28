@@ -65,6 +65,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.1"
+  constellation_particles:
+    dependency: "direct main"
+    description:
+      name: constellation_particles
+      sha256: d12f07f6ef08b76d15089db6bfa4705b475502519241abdccdab82266aa80ecd
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.0"
   cross_file:
     dependency: transitive
     description:
@@ -211,14 +219,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.2.2"
-  flutter_shaders:
-    dependency: transitive
-    description:
-      name: flutter_shaders
-      sha256: "16cd456daf2fd6ed7ac0c5168716c5e2fe18f91d82631b775f1af9100fb3f586"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.5"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -493,14 +493,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.13.0"
-  mesh_gradient:
-    dependency: "direct main"
-    description:
-      name: mesh_gradient
-      sha256: "3dc7a7195d90f164e69aa805f4dea876eee54aed6b271ee22ae792d7b9c1fedb"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.3.8"
   meta:
     dependency: transitive
     description:
