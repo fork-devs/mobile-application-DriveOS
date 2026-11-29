@@ -100,66 +100,152 @@ class _RegisterBatchSheetContentState
     final taxCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final quickFormKey = GlobalKey<FormState>();
+    var isSaving = false;
 
-    final created = await showDialog<Supplier>(
+    final created = await showModalBottomSheet<Supplier>(
       context: context,
-      builder: (dlgCtx) => AlertDialog(
-        title: const Text('New Supplier'),
-        content: Form(
-          key: quickFormKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Supplier name'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          final loc = AppLocalizations.of(context);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: Form(
+              key: quickFormKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'New Supplier',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: DriveOSColors.graphiteText,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Quick supplier registration',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: DriveOSColors.primaryBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: nameCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: authInputDecoration(
+                        hintText: 'e.g. Repuestos Lima S.A.C.',
+                        prefixIcon: Icons.business_outlined,
+                      ).copyWith(labelText: 'Supplier Name'),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Required' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: taxCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: authInputDecoration(
+                        hintText: '20123456789 (Optional)',
+                        prefixIcon: Icons.badge_outlined,
+                      ).copyWith(labelText: 'RUC / Tax ID (Optional)'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: authInputDecoration(
+                        hintText: '+51 999 888 777 (Optional)',
+                        prefixIcon: Icons.phone_outlined,
+                      ).copyWith(labelText: 'Phone (Optional)'),
+                    ),
+                    const SizedBox(height: 18),
+                    if (isSaving)
+                      SizedBox(
+                        height: 48,
+                        child: Center(
+                          child: DriveOSInlineProgress(
+                            label: loc.translate('save'),
+                          ),
+                        ),
+                      )
+                    else
+                      DriveOSLiquidButton(
+                        label: loc.translate('save'),
+                        expand: true,
+                        height: 48,
+                        borderRadius: 14,
+                        onPressed: () {
+                          if (isSaving) return;
+                          if (!quickFormKey.currentState!.validate()) return;
+                          setModalState(() => isSaving = true);
+                          () async {
+                            try {
+                              final s =
+                                  await widget.manageProducts.createSupplier(
+                                name: nameCtrl.text,
+                                taxId: taxCtrl.text.trim().isEmpty
+                                    ? null
+                                    : taxCtrl.text,
+                                phone: phoneCtrl.text.trim().isEmpty
+                                    ? null
+                                    : phoneCtrl.text,
+                              );
+                              if (sheetCtx.mounted) {
+                                Navigator.of(sheetCtx).pop(s);
+                              }
+                            } catch (e) {
+                              if (!sheetCtx.mounted) return;
+                              setModalState(() => isSaving = false);
+                              DriveOSToast.show(
+                                sheetCtx,
+                                e.toString().replaceFirst('Exception: ', ''),
+                                type: DriveOSToastType.error,
+                              );
+                            }
+                          }();
+                        },
+                      ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: taxCtrl,
-                decoration: const InputDecoration(labelText: 'RUC / Tax ID'),
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dlgCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!quickFormKey.currentState!.validate()) return;
-              try {
-                final s = await widget.manageProducts.createSupplier(
-                  name: nameCtrl.text,
-                  taxId: taxCtrl.text.trim().isEmpty ? null : taxCtrl.text,
-                  phone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text,
-                );
-                if (dlgCtx.mounted) Navigator.of(dlgCtx).pop(s);
-              } catch (e) {
-                if (dlgCtx.mounted) {
-                  DriveOSToast.show(
-                    dlgCtx,
-                    e.toString().replaceFirst('Exception: ', ''),
-                    type: DriveOSToastType.error,
-                  );
-                }
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
+            ),
+          );
+        },
       ),
     );
+
+    nameCtrl.dispose();
+    taxCtrl.dispose();
+    phoneCtrl.dispose();
 
     if (created != null && mounted) {
       setState(() {
