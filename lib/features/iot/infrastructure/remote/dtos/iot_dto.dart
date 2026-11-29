@@ -202,17 +202,26 @@ class DtcAlertDto {
 
   /// Deserializes [json] supporting both `diagnostics` and `dtc-alerts`
   /// field conventions.
-  factory DtcAlertDto.fromJson(Map<String, dynamic> json) {
-    final id = json['id']?.toString();
+  factory DtcAlertDto.fromJson(
+    Map<String, dynamic> json, {
+    String? fallbackVehicleId,
+  }) {
     final vehicleId =
-        json['vehicle_id']?.toString() ?? json['vehicleId']?.toString();
+        json['vehicle_id']?.toString() ??
+        json['vehicleId']?.toString() ??
+        fallbackVehicleId;
     final code =
         json['dtc_code']?.toString() ??
         json['code']?.toString() ??
         json['dtcCode']?.toString();
+    final rawTime = json['created_at'] ?? json['timestamp'];
+    final id =
+        json['id']?.toString() ??
+        (vehicleId != null && code != null
+            ? '$vehicleId:$code:${rawTime ?? ''}'
+            : null);
 
     if (id != null && vehicleId != null && code != null) {
-      final rawTime = json['created_at'] ?? json['timestamp'];
       final rawSensors = json['sensor_values'];
       final parsedSensors = <String, double>{};
       if (rawSensors is Map) {
