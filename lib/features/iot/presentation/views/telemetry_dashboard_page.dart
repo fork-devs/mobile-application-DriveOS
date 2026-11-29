@@ -307,11 +307,14 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
 
         return Scaffold(
           backgroundColor: DriveOSColors.warmNeutral,
-          floatingActionButton: DriveOSPrimaryPillButton(
-            key: const Key('fab_register_obd2'),
-            onPressed: _showRegisterDeviceSheet,
-            icon: Icons.bluetooth_searching_rounded,
-            label: loc.translate('register_obd2'),
+          floatingActionButton: Padding(
+            padding: const EdgeInsets.only(bottom: 84),
+            child: DriveOSPrimaryPillButton(
+              key: const Key('fab_register_obd2'),
+              onPressed: _showRegisterDeviceSheet,
+              icon: Icons.bluetooth_searching_rounded,
+              label: loc.translate('register_obd2'),
+            ),
           ),
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
