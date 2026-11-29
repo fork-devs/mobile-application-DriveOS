@@ -42,27 +42,81 @@ class AppointmentsViewModel extends ChangeNotifier {
   /// Loaded appointments for the active branch and filter.
   List<Appointment> appointments = const [];
 
+  /// Currently highlighted date on the calendar strip.
+  DateTime selectedDate = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+  );
+
+  bool _filterBySelectedDate = false;
+
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
 
-  /// Updates [statusFilter] and reloads appointments.
-  Future<void> filterByStatus(String? status) {
-    if (statusFilter == status) return Future.value();
+  /// Active branch display name from [SessionStorage].
+  String get activeBranchName =>
+      _sessionStorage.activeBranchName ?? 'DriveOS Branch';
+
+  /// Returns loaded appointments matching [status] (`null` returns all).
+  List<Appointment> appointmentsForStatus(String? status) {
+    Iterable<Appointment> list = appointments;
+    if (_filterBySelectedDate) {
+      list = list.where(
+        (a) =>
+            a.scheduledStart.year == selectedDate.year &&
+            a.scheduledStart.month == selectedDate.month &&
+            a.scheduledStart.day == selectedDate.day,
+      );
+    }
+    if (status == null || status.isEmpty) return list.toList();
+    final target = status.toUpperCase();
+    return list.where((a) {
+      final current = a.status.toUpperCase();
+      if (target == 'SCHEDULED' || target == 'PENDING') {
+        return current == 'SCHEDULED' || current == 'PENDING';
+      }
+      return current == target;
+    }).toList();
+  }
+
+  /// Selects [date] on the calendar strip and toggles date filtering.
+  void selectDate(DateTime date) {
+    final normalized = DateTime(date.year, date.month, date.day);
+    if (_filterBySelectedDate && normalized == selectedDate) {
+      _filterBySelectedDate = false;
+    } else {
+      selectedDate = normalized;
+      _filterBySelectedDate = true;
+    }
+    notifyListeners();
+  }
+
+  /// Updates [statusFilter] locally for the active Kanban tab.
+  Future<void> filterByStatus(String? status) async {
+    if (statusFilter == status) return;
     statusFilter = status;
-    return loadAppointments();
+    notifyListeners();
   }
 
   /// Loads appointments for [branchId] (or [activeBranchId]).
   Future<void> loadAppointments([String? branchId]) async {
+    final targetBranch = (branchId ?? activeBranchId).trim();
+    if (targetBranch.isEmpty && statusFilter == null) {
+      appointments = const [];
+      errorMessage = null;
+      isLoading = false;
+      notifyListeners();
+      return;
+    }
+
     isLoading = true;
     errorMessage = null;
     notifyListeners();
 
     try {
-      final targetBranch = branchId ?? activeBranchId;
       appointments = await _getAppointments(
         branchId: targetBranch.isEmpty ? null : targetBranch,
-        status: statusFilter,
       );
       isLoading = false;
       notifyListeners();

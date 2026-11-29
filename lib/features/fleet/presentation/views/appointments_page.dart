@@ -5,8 +5,10 @@ import 'package:mobile_application_driveos/core/localization/app_localizations.d
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_kanban_tab_bar.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
@@ -45,7 +47,6 @@ class _AppointmentsPageState extends State<AppointmentsPage>
 
   late final AppointmentsViewModel _viewModel;
   late final TabController _tabController;
-  DateTime _selectedDate = DateTime.now();
 
   @override
   void initState() {
@@ -141,22 +142,32 @@ class _AppointmentsPageState extends State<AppointmentsPage>
       listenable: _viewModel,
       builder: (context, _) {
         final vm = _viewModel;
+        final currentAppointments = vm.appointmentsForStatus(vm.statusFilter);
 
         return Scaffold(
           backgroundColor: DriveOSColors.warmNeutral,
-          floatingActionButton: FloatingActionButton.extended(
-            key: const Key('fab_new_appointment'),
-            onPressed: _showCreateAppointmentDialog,
-            icon: const Icon(Icons.add_rounded),
-            label: Text(loc.translate('new_appointment')),
-          ),
+          floatingActionButton: currentAppointments.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 84),
+                  child: DriveOSPrimaryPillButton(
+                    key: const Key('fab_new_appointment'),
+                    onPressed: _showCreateAppointmentDialog,
+                    icon: Icons.add_rounded,
+                    label: loc.translate('new_appointment'),
+                  ),
+                )
+              : null,
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: loc.translate('appointments_title'),
+              subtitle:
+                  '${loc.translate('bay_management_prefix')} · ${vm.activeBranchName}',
               actions: [
-                IconButton(
+                DriveOSLiquidIconButton(
                   tooltip: loc.translate('customer_directory_title'),
-                  icon: const Icon(Icons.people_outline_rounded),
+                  icon: Icons.people_alt_outlined,
+                  onDarkBackground: true,
+                  size: 40,
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -170,24 +181,27 @@ class _AppointmentsPageState extends State<AppointmentsPage>
             body: Column(
               children: [
                 DateStripSelector(
-                  selectedDate: _selectedDate,
-                  onDateSelected: (d) => setState(() => _selectedDate = d),
+                  selectedDate: vm.selectedDate,
+                  onDateSelected: vm.selectDate,
                 ),
                 DriveOSKanbanTabBar(
                   controller: _tabController,
                   tabs: [
                     DriveOSKanbanTabItem(
                       label: loc.translate('all_tab'),
-                      count: vm.appointments.length,
+                      count: vm.appointmentsForStatus(null).length,
                     ),
                     DriveOSKanbanTabItem(
                       label: loc.translate('scheduled_status'),
+                      count: vm.appointmentsForStatus('SCHEDULED').length,
                     ),
                     DriveOSKanbanTabItem(
                       label: loc.translate('confirmed_status'),
+                      count: vm.appointmentsForStatus('CONFIRMED').length,
                     ),
                     DriveOSKanbanTabItem(
                       label: loc.translate('completed_status'),
+                      count: vm.appointmentsForStatus('COMPLETED').length,
                     ),
                   ],
                 ),
@@ -197,61 +211,11 @@ class _AppointmentsPageState extends State<AppointmentsPage>
                     child: AuthErrorBanner(message: vm.errorMessage!),
                   ),
                 Expanded(
-                  child: DriveOSContentTransition(
-                    child: vm.isLoading && vm.appointments.isEmpty
-                        ? const DriveOSSkeletonCardList(
-                            key: ValueKey('appointments_skeleton'),
-                          )
-                        : vm.appointments.isEmpty
-                            ? Center(
-                                key: const ValueKey('appointments_empty'),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const DriveOSEmptyStateIcon(
-                                      icon: Icons.calendar_month_outlined,
-                                      color: DriveOSColors.secondaryTeal,
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      loc.translate('no_appointments'),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: DriveOSColors.graphiteText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : DriveOSPullToRefresh(
-                                key: const ValueKey('appointments_list'),
-                                onRefresh: () =>
-                                    vm.loadAppointments(widget.branchId),
-                                child: ListView.separated(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    16,
-                                    16,
-                                    110,
-                                  ),
-                                  itemCount: vm.appointments.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final appt = vm.appointments[index];
-                                    return _AppointmentCard(
-                                      appointment: appt,
-                                      onConfirm: () => vm.confirm(appt.id),
-                                      onCheckIn: () => vm.checkIn(appt.id),
-                                      onComplete: () => vm.complete(appt.id),
-                                      onCancel: () =>
-                                          vm.cancelAppointment(appt.id),
-                                    );
-                                  },
-                                ),
-                              ),
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: _tabStatuses
+                        .map((status) => _buildAppointmentsTab(vm, status, loc))
+                        .toList(),
                   ),
                 ),
               ],
@@ -259,6 +223,98 @@ class _AppointmentsPageState extends State<AppointmentsPage>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildAppointmentsTab(
+    AppointmentsViewModel vm,
+    String? status,
+    AppLocalizations loc,
+  ) {
+    final tabAppointments = vm.appointmentsForStatus(status);
+
+    return DriveOSPullToRefresh(
+      key: ValueKey('appointments_tab_${status ?? 'all'}'),
+      onRefresh: () => vm.loadAppointments(widget.branchId),
+      child: DriveOSContentTransition(
+        child: vm.isLoading && tabAppointments.isEmpty
+            ? const DriveOSSkeletonCardList(
+                key: ValueKey('appointments_skeleton'),
+              )
+            : tabAppointments.isEmpty
+                ? LayoutBuilder(
+                    key: const ValueKey('appointments_empty'),
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                32,
+                                24,
+                                32,
+                                120,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const DriveOSEmptyStateIcon(),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    loc.translate('no_appointments'),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: DriveOSColors.graphiteText,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    loc.translate('no_appointments_subtitle'),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  DriveOSPrimaryPillButton(
+                                    key: const Key('fab_new_appointment'),
+                                    label: loc.translate('new_appointment'),
+                                    icon: Icons.add_rounded,
+                                    onPressed: _showCreateAppointmentDialog,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : ListView.separated(
+                    key: const ValueKey('appointments_list'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                    itemCount: tabAppointments.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final appt = tabAppointments[index];
+                      return _AppointmentCard(
+                        appointment: appt,
+                        onConfirm: () => vm.confirm(appt.id),
+                        onCheckIn: () => vm.checkIn(appt.id),
+                        onComplete: () => vm.complete(appt.id),
+                        onCancel: () => vm.cancelAppointment(appt.id),
+                      );
+                    },
+                  ),
+      ),
     );
   }
 }
@@ -278,10 +334,21 @@ class _AppointmentCard extends StatelessWidget {
   final VoidCallback onComplete;
   final VoidCallback onCancel;
 
+  static Color _statusColor(String status) {
+    return switch (status.toUpperCase()) {
+      'CONFIRMED' => DriveOSColors.primaryBlue,
+      'CHECKED_IN' => DriveOSColors.secondaryTeal,
+      'COMPLETED' => DriveOSColors.preventiveGreen,
+      'CANCELLED' => DriveOSColors.severityCrimson,
+      _ => DriveOSColors.severityAmber,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final status = appointment.status.toUpperCase();
+    final statusColor = _statusColor(status);
     final timeRange =
         '${DateFormat('MMM d, HH:mm').format(appointment.scheduledStart)} - '
         '${DateFormat('HH:mm').format(appointment.scheduledEnd)}';
@@ -291,43 +358,68 @@ class _AppointmentCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: DriveOSColors.borderSlate),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withAlpha(9),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                timeRange,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: DriveOSColors.primaryBlue,
+              const Icon(
+                Icons.access_time_rounded,
+                size: 15,
+                color: Color(0xFF64748B),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  timeRange,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: DriveOSColors.graphiteText,
+                  ),
                 ),
               ),
-              Text(
-                appointment.status,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: DriveOSColors.graphiteText,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withAlpha(24),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  appointment.status,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: statusColor,
+                  ),
                 ),
               ),
             ],
           ),
           if (appointment.notes != null && appointment.notes!.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               appointment.notes!,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13.5,
-                color: DriveOSColors.graphiteText.withValues(alpha: 0.72),
+                color: Color(0xFF475569),
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 6,
