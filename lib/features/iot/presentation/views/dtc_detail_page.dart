@@ -14,6 +14,9 @@ class DtcDetailPage extends StatelessWidget {
   /// The DTC fault alert to inspect.
   final DtcAlert alert;
 
+  /// Optional human-readable vehicle label (`plate · brand model`).
+  final String? vehicleLabel;
+
   /// Optional injected [WorkOrdersViewModel] for testing.
   final WorkOrdersViewModel? workOrdersViewModel;
 
@@ -21,6 +24,7 @@ class DtcDetailPage extends StatelessWidget {
   const DtcDetailPage({
     super.key,
     required this.alert,
+    this.vehicleLabel,
     this.workOrdersViewModel,
   });
 
@@ -46,7 +50,8 @@ class DtcDetailPage extends StatelessWidget {
       body: DriveOSCollapsibleHeaderBody(
         header: DriveOSPageHeader(
           title: 'DTC · ${alert.dtcCode}',
-          subtitle: 'Vehicle: ${alert.vehicleId} · Recorded alert',
+          subtitle:
+              '${vehicleLabel ?? 'Vehicle: ${alert.vehicleId}'} · Recorded alert',
           showBackButton: true,
         ),
         body: ListView(
@@ -209,6 +214,7 @@ class DtcDetailPage extends StatelessWidget {
                         MaterialPageRoute<void>(
                           builder: (_) => LiveSensorsMonitorPage(
                             vehicleId: alert.vehicleId,
+                            vehicleLabel: vehicleLabel,
                           ),
                         ),
                       );

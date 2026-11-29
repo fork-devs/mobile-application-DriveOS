@@ -54,6 +54,21 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Fallback vehicle identifier from tenant fleet for snapshot inspection.
   String fallbackVehicleId = '';
 
+  /// Fleet vehicles indexed by identifier for human-readable labels.
+  Map<String, Vehicle> vehiclesById = const {};
+
+  /// Fleet vehicles available in the active tenant.
+  List<Vehicle> get fleetVehicles => vehiclesById.values.toList();
+
+  /// Returns a human-readable plate and model label for [vehicleId].
+  String vehicleLabel(String vehicleId) {
+    final v = vehiclesById[vehicleId];
+    if (v != null) {
+      return '${v.plate} · ${v.brand} ${v.model}';
+    }
+    return 'Vehicle: $vehicleId';
+  }
+
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
 
@@ -133,13 +148,14 @@ class TelemetryViewModel extends ChangeNotifier {
       ]);
       devices = results[0] as List<Obd2Device>;
       registrations = results[1] as List<Obd2DeviceRegistration>;
-      final fleetVehicles = results[2] as List<Vehicle>;
+      final loadedVehicles = results[2] as List<Vehicle>;
+      vehiclesById = {for (final v in loadedVehicles) v.id: v};
       fallbackVehicleId =
-          fleetVehicles.isNotEmpty ? fleetVehicles.first.id : '';
+          loadedVehicles.isNotEmpty ? loadedVehicles.first.id : '';
 
       final vehicleIds = <String>{
         ...registrations.map((r) => r.vehicleId),
-        ...fleetVehicles.map((v) => v.id),
+        ...loadedVehicles.map((v) => v.id),
       };
 
       if (vehicleIds.isEmpty) {
