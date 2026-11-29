@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:mobile_application_driveos/core/auth/mobile_role_scope.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
@@ -8,16 +9,18 @@ import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart
 import 'package:mobile_application_driveos/core/widgets/driveos_kanban_tab_bar.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_orders_view_model.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/views/create_work_order_page.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/views/work_order_detail_page.dart';
 
-/// Filterable workshop work orders list for `WORKSHOP_ADMIN` and `TECHNICIAN`.
+/// Filterable Kanban workshop work orders list for `WORKSHOP_ADMIN` and `TECHNICIAN`.
 class WorkOrdersPage extends StatefulWidget {
   /// Optional injected [WorkOrdersViewModel] for testing.
   final WorkOrdersViewModel? viewModel;
@@ -75,6 +78,17 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
     _viewModel.setFilter(_tabStatuses[_tabController.index]);
   }
 
+  Future<void> _openCreateWorkOrder() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => CreateWorkOrderPage(viewModel: _viewModel),
+      ),
+    );
+    if (created == true && mounted) {
+      await _viewModel.loadOrders();
+    }
+  }
+
   @override
   void dispose() {
     _tabController.removeListener(_handleTabChanged);
@@ -90,31 +104,30 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
       listenable: _viewModel,
       builder: (context, _) {
         final vm = _viewModel;
+        final currentOrders = vm.ordersForStatus(vm.statusFilter);
 
         return Scaffold(
           backgroundColor: DriveOSColors.warmNeutral,
-          floatingActionButton: _canCreateWorkOrder
-              ? FloatingActionButton.extended(
-                  key: const Key('fab_new_work_order'),
-                  onPressed: () async {
-                    final created = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute<bool>(
-                        builder: (_) =>
-                            CreateWorkOrderPage(viewModel: _viewModel),
-                      ),
-                    );
-                    if (created == true && mounted) {
-                      await _viewModel.loadOrders();
-                    }
-                  },
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(loc.translate('new_work_order')),
+          floatingActionButton: (_canCreateWorkOrder && currentOrders.isNotEmpty)
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 84),
+                  child: DriveOSPrimaryPillButton(
+                    key: const Key('fab_new_work_order'),
+                    icon: Icons.add_rounded,
+                    label: loc.translate('new_work_order'),
+                    onPressed: _openCreateWorkOrder,
+                  ),
                 )
               : null,
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: loc.translate('work_orders_title'),
               subtitle: vm.activeBranchName,
+              actions: [
+                DriveOSProfileAvatarButton(
+                  tooltip: loc.translate('profile_title'),
+                ),
+              ],
             ),
             body: Column(
               children: [
@@ -123,14 +136,19 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
                   tabs: [
                     DriveOSKanbanTabItem(
                       label: loc.translate('all_tab'),
-                      count: vm.orders.length,
+                      count: vm.ordersForStatus(null).length,
                     ),
-                    DriveOSKanbanTabItem(label: loc.translate('open_status')),
+                    DriveOSKanbanTabItem(
+                      label: loc.translate('open_status'),
+                      count: vm.ordersForStatus('OPEN').length,
+                    ),
                     DriveOSKanbanTabItem(
                       label: loc.translate('in_progress_status'),
+                      count: vm.ordersForStatus('IN_PROGRESS').length,
                     ),
                     DriveOSKanbanTabItem(
                       label: loc.translate('completed_status'),
+                      count: vm.ordersForStatus('COMPLETED').length,
                     ),
                   ],
                 ),
@@ -140,65 +158,11 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
                     child: AuthErrorBanner(message: vm.errorMessage!),
                   ),
                 Expanded(
-                  child: DriveOSContentTransition(
-                    child: vm.isLoading && vm.orders.isEmpty
-                        ? const DriveOSSkeletonCardList(
-                            key: ValueKey('orders_skeleton'),
-                          )
-                        : vm.orders.isEmpty
-                            ? Center(
-                                key: const ValueKey('orders_empty'),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const DriveOSEmptyStateIcon(
-                                      icon: Icons.build_outlined,
-                                      color: DriveOSColors.primaryBlue,
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      loc.translate('no_work_orders'),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: DriveOSColors.graphiteText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : DriveOSPullToRefresh(
-                                key: const ValueKey('orders_list'),
-                                onRefresh: vm.loadOrders,
-                                child: ListView.separated(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    16,
-                                    16,
-                                    110,
-                                  ),
-                                  itemCount: vm.orders.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final order = vm.orders[index];
-                                    return _WorkOrderCard(
-                                      order: order,
-                                      onTap: () async {
-                                        await Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) => WorkOrderDetailPage(
-                                              workOrderId: order.orderId,
-                                            ),
-                                          ),
-                                        );
-                                        vm.loadOrders();
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: _tabStatuses
+                        .map((status) => _buildOrdersTab(vm, status, loc))
+                        .toList(),
                   ),
                 ),
               ],
@@ -206,6 +170,86 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildOrdersTab(
+    WorkOrdersViewModel vm,
+    String? status,
+    AppLocalizations loc,
+  ) {
+    final orders = vm.ordersForStatus(status);
+
+    return DriveOSPullToRefresh(
+      key: ValueKey('orders_tab_${status ?? 'all'}'),
+      onRefresh: vm.loadOrders,
+      child: DriveOSContentTransition(
+        child: vm.isLoading && orders.isEmpty
+            ? const DriveOSSkeletonCardList(
+                key: ValueKey('orders_skeleton'),
+              )
+            : orders.isEmpty
+                ? ListView(
+                    key: const ValueKey('orders_empty'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 116),
+                    children: [
+                      const SizedBox(height: 56),
+                      const Center(
+                        child: DriveOSEmptyStateIcon(
+                          icon: Icons.build_outlined,
+                          color: DriveOSColors.primaryBlue,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        loc.translate('no_work_orders'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: DriveOSColors.graphiteText,
+                        ),
+                      ),
+                      if (_canCreateWorkOrder) ...[
+                        const SizedBox(height: 20),
+                        Center(
+                          child: DriveOSPrimaryPillButton(
+                            key: const Key('fab_new_work_order'),
+                            label: loc.translate('new_work_order'),
+                            icon: Icons.add_rounded,
+                            onPressed: _openCreateWorkOrder,
+                          ),
+                        ),
+                      ],
+                    ],
+                  )
+                : ListView.separated(
+                    key: const ValueKey('orders_list'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 116),
+                    itemCount: orders.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final order = orders[index];
+                      return _WorkOrderCard(
+                        order: order,
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => WorkOrderDetailPage(
+                                workOrderId: order.orderId,
+                              ),
+                            ),
+                          );
+                          if (mounted) {
+                            vm.loadOrders();
+                          }
+                        },
+                      );
+                    },
+                  ),
+      ),
     );
   }
 }
@@ -216,62 +260,134 @@ class _WorkOrderCard extends StatelessWidget {
   final WorkOrder order;
   final VoidCallback onTap;
 
+  static Color _statusColor(String status) {
+    return switch (status.toUpperCase()) {
+      'COMPLETED' || 'CLOSED' => DriveOSColors.preventiveGreen,
+      'IN_PROGRESS' || 'DIAGNOSIS' => DriveOSColors.primaryBlue,
+      'WAITING_PARTS' || 'PENDING' || 'OPEN' => DriveOSColors.severityAmber,
+      _ => DriveOSColors.secondaryTeal,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final statusColor = _statusColor(order.status);
+    final totalAmount = order.items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.laborPrice,
+    );
+    final openedLabel = order.openedAt != null
+        ? DateFormat('d MMM, HH:mm').format(order.openedAt!.toLocal())
+        : null;
+
     return DriveOSTactileCard(
       onTap: onTap,
       child: Container(
         key: Key('work_order_card_${order.orderId}'),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: DriveOSColors.borderSlate),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  order.number,
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: DriveOSColors.primaryBlue,
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    order.number,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                      color: Color(0xFF0F172A),
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: DriveOSColors.primaryBlue.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
+                    color: statusColor.withAlpha(22),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     order.status,
-                    style: const TextStyle(
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: DriveOSColors.primaryBlue,
+                      color: statusColor,
                     ),
                   ),
                 ),
               ],
             ),
             if (order.diagnosis != null && order.diagnosis!.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 order.diagnosis!,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13.5,
-                  color: DriveOSColors.graphiteText.withValues(alpha: 0.72),
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF475569),
                 ),
               ),
             ],
+            if (openedLabel != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                openedLabel,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'S/ ${NumberFormat('#,##0.00', 'en_US').format(totalAmount)}',
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: DriveOSColors.primaryBlue,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Color(0xFF94A3B8),
+                ),
+              ],
+            ),
           ],
         ),
       ),

@@ -47,11 +47,18 @@ class WorkOrdersViewModel extends ChangeNotifier {
   /// Loads initial orders.
   Future<void> init() => loadOrders();
 
-  /// Updates [statusFilter] and reloads orders.
-  Future<void> setFilter(String? status) {
-    if (statusFilter == status) return Future.value();
+  /// Returns loaded work orders matching [status] (`null` returns all orders).
+  List<WorkOrder> ordersForStatus(String? status) {
+    if (status == null || status.isEmpty) return orders;
+    final target = status.toUpperCase();
+    return orders.where((o) => o.status.toUpperCase() == target).toList();
+  }
+
+  /// Updates [statusFilter] locally for the active Kanban tab.
+  Future<void> setFilter(String? status) async {
+    if (statusFilter == status) return;
     statusFilter = status;
-    return loadOrders();
+    notifyListeners();
   }
 
   /// Fetches work orders from [ManageWorkOrders].
@@ -61,7 +68,7 @@ class WorkOrdersViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      orders = await _manageWorkOrders.list(status: statusFilter);
+      orders = await _manageWorkOrders.list();
       isLoading = false;
       notifyListeners();
     } catch (error) {
