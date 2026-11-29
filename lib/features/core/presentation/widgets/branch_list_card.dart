@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_navy_banner_fallback.dart';
 import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
 
-/// Image-first DriveOS branch card supporting banner photos with a navy-gradient
+/// Image-first DriveOS branch card supporting cover photos with a navy-gradient
 /// fallback.
 class BranchListCard extends StatelessWidget {
   /// The branch represented by this card.
@@ -41,7 +42,7 @@ class BranchListCard extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final borderColor = isCurrentSession
         ? DriveOSColors.primaryBlue
-        : (isFocused ? DriveOSColors.accentSkyBlue : DriveOSColors.borderSlate);
+        : const Color(0xFFE2E8F0);
 
     return Material(
       key: Key('branch_card_${branch.code}'),
@@ -103,6 +104,8 @@ class BranchListCard extends StatelessWidget {
                       icon: Icons.arrow_forward_rounded,
                       label: loc.translate('enter_branch'),
                       expand: true,
+                      height: 44,
+                      borderRadius: 12,
                       onPressed: onEnter,
                     ),
                   ],
@@ -129,33 +132,38 @@ class _BranchCoverBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasBanner =
+    final hasImage =
         branch.bannerImageUrl != null && branch.bannerImageUrl!.isNotEmpty;
+    final hasCoords = branch.latitude != null && branch.longitude != null;
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
       child: SizedBox(
-        height: 112,
+        height: 124,
         width: double.infinity,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (hasBanner)
+            if (hasImage)
               Image.network(
                 branch.bannerImageUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const _FallbackBanner(),
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return const DriveOSNavyBannerFallback();
+                },
+                errorBuilder: (_, _, _) => const DriveOSNavyBannerFallback(),
               )
             else
-              const _FallbackBanner(),
+              const DriveOSNavyBannerFallback(),
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.15),
-                    Colors.black.withValues(alpha: 0.45),
+                    const Color(0xFF0F172A).withValues(alpha: 0.28),
+                    const Color(0xFF0F172A).withValues(alpha: 0.65),
                   ],
                 ),
               ),
@@ -163,43 +171,66 @@ class _BranchCoverBanner extends StatelessWidget {
             Positioned(
               top: 10,
               left: 12,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  branch.code,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: DriveOSColors.primaryBlue,
-                  ),
-                ),
+              right: 12,
+              child: Row(
+                children: [
+                  if (branch.code.isNotEmpty)
+                    _BannerPill(
+                      label: branch.code,
+                      background:
+                          const Color(0xFF0F172A).withValues(alpha: 0.72),
+                      foreground: Colors.white,
+                      borderColor: Colors.white.withValues(alpha: 0.25),
+                    ),
+                  const Spacer(),
+                  const _BranchStatusPill(),
+                ],
               ),
             ),
-            if (onEdit != null)
+            if (isCurrentSession || hasCoords || onEdit != null)
               Positioned(
-                top: 8,
-                right: 8,
-                child: Material(
-                  color: Colors.white.withValues(alpha: 0.92),
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      size: 18,
-                      color: DriveOSColors.graphiteText,
-                    ),
-                    onPressed: onEdit,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 34,
-                      height: 34,
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
+                bottom: 10,
+                left: 12,
+                right: 12,
+                child: Row(
+                  children: [
+                    if (isCurrentSession) ...[
+                      const _BannerPill(
+                        label: 'CURRENT',
+                        icon: Icons.check_circle_rounded,
+                        background: DriveOSColors.secondaryTeal,
+                        foreground: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    if (hasCoords)
+                      _BannerPill(
+                        label: 'On Map',
+                        icon: Icons.location_on_rounded,
+                        background: Colors.white.withValues(alpha: 0.92),
+                        foreground: DriveOSColors.primaryBlue,
+                      ),
+                    const Spacer(),
+                    if (onEdit != null)
+                      Material(
+                        key: Key('btn_edit_branch_${branch.code}'),
+                        color: Colors.white.withAlpha(32),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          onPressed: onEdit,
+                          icon: const Icon(
+                            Icons.photo_camera_outlined,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 34,
+                            height: 34,
+                          ),
+                          padding: EdgeInsets.zero,
+                        ),
+                      ),
+                  ],
                 ),
               ),
           ],
@@ -209,29 +240,47 @@ class _BranchCoverBanner extends StatelessWidget {
   }
 }
 
-class _FallbackBanner extends StatelessWidget {
-  const _FallbackBanner();
+class _BannerPill extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color background;
+  final Color foreground;
+  final Color? borderColor;
+
+  const _BannerPill({
+    required this.label,
+    this.icon,
+    required this.background,
+    required this.foreground,
+    this.borderColor,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0F2D5E),
-            Color(0xFF1E3A8A),
-            Color(0xFF2563EB),
-          ],
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+        border: borderColor != null ? Border.all(color: borderColor!) : null,
       ),
-      child: Center(
-        child: Icon(
-          Icons.garage_outlined,
-          size: 38,
-          color: Colors.white.withValues(alpha: 0.35),
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: foreground),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: foreground,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -253,10 +302,9 @@ class _MetadataRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: 16,
-          color: DriveOSColors.graphiteText.withValues(alpha: 0.55),
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 15, color: const Color(0xFF64748B)),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -264,14 +312,51 @@ class _MetadataRow extends StatelessWidget {
             text,
             maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
-              color: DriveOSColors.graphiteText.withValues(alpha: 0.72),
+              color: Color(0xFF475569),
               height: 1.3,
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _BranchStatusPill extends StatelessWidget {
+  const _BranchStatusPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6.5,
+            height: 6.5,
+            decoration: const BoxDecoration(
+              color: DriveOSColors.preventiveGreen,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 5),
+          const Text(
+            'ACTIVE',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: DriveOSColors.preventiveGreen,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
