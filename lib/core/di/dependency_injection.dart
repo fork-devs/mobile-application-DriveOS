@@ -749,6 +749,7 @@ void setupDependencies() {
       () => TelemetryViewModel(
         manageDevices: getIt<ManageObd2Devices>(),
         manageTelemetry: getIt<ManageTelemetryAndDiagnostics>(),
+        getVehicles: getIt<GetVehicles>(),
         sessionStorage: getIt<SessionStorage>(),
         eventBus: getIt<DomainEventBus>(),
       ),

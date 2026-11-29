@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
+import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
+import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/iot/application/iot_application.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
 
@@ -12,6 +14,9 @@ import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
 class TelemetryViewModel extends ChangeNotifier {
   final ManageObd2Devices _manageDevices;
   final ManageTelemetryAndDiagnostics _manageTelemetry;
+
+  /// Optional fleet vehicles use case used when no OBD2 registrations exist.
+  final GetVehicles? getVehicles;
   final SessionStorage _sessionStorage;
   final DomainEventBus? _eventBus;
   StreamSubscription<ActiveBranchChangedEvent>? _branchSubscription;
@@ -20,6 +25,7 @@ class TelemetryViewModel extends ChangeNotifier {
   TelemetryViewModel({
     required this._manageDevices,
     required this._manageTelemetry,
+    this.getVehicles,
     required this._sessionStorage,
     this._eventBus,
   }) {
@@ -42,8 +48,11 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Active vehicle-to-OBD2 registrations in the active branch.
   List<Obd2DeviceRegistration> registrations = const [];
 
-  /// DTC alerts aggregated across registered vehicles.
+  /// DTC alerts aggregated across registered and fleet vehicles.
   List<DtcAlert> dtcAlerts = const [];
+
+  /// Fallback vehicle identifier from tenant fleet for snapshot inspection.
+  String fallbackVehicleId = '';
 
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
@@ -91,27 +100,86 @@ class TelemetryViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final devicesFuture = _manageDevices.listDevices(branchId: targetBranch);
-      final regsFuture = _manageDevices.listRegistrations(
-        branchId: targetBranch,
-        status: 'ACTIVE',
-      );
-      final results = await Future.wait([devicesFuture, regsFuture]);
+      final devicesFuture = () async {
+        try {
+          return await _manageDevices.listDevices(branchId: targetBranch);
+        } catch (_) {
+          return <Obd2Device>[];
+        }
+      }();
+      final regsFuture = () async {
+        try {
+          return await _manageDevices.listRegistrations(
+            branchId: targetBranch,
+            status: 'ACTIVE',
+          );
+        } catch (_) {
+          return <Obd2DeviceRegistration>[];
+        }
+      }();
+      final vehiclesFuture = () async {
+        if (getVehicles == null) return <Vehicle>[];
+        try {
+          return await getVehicles!();
+        } catch (_) {
+          return <Vehicle>[];
+        }
+      }();
+
+      final results = await Future.wait([
+        devicesFuture,
+        regsFuture,
+        vehiclesFuture,
+      ]);
       devices = results[0] as List<Obd2Device>;
       registrations = results[1] as List<Obd2DeviceRegistration>;
+      final fleetVehicles = results[2] as List<Vehicle>;
+      fallbackVehicleId =
+          fleetVehicles.isNotEmpty ? fleetVehicles.first.id : '';
 
-      final vehicleIds = registrations.map((r) => r.vehicleId).toSet();
+      final vehicleIds = <String>{
+        ...registrations.map((r) => r.vehicleId),
+        ...fleetVehicles.map((v) => v.id),
+      };
+
       if (vehicleIds.isEmpty) {
         dtcAlerts = const [];
       } else {
-        final alertLists = await Future.wait(
-          vehicleIds.map(
-            (vehicleId) => _manageTelemetry
-                .getVehicleDtcAlerts(vehicleId: vehicleId)
-                .catchError((_) => <DtcAlert>[]),
-          ),
-        );
-        dtcAlerts = alertLists.expand((list) => list).toList();
+        final byId = <String, DtcAlert>{};
+        await Future.wait([
+          ...vehicleIds.map((vehicleId) async {
+            try {
+              final alerts = await _manageTelemetry.getVehicleDtcAlerts(
+                vehicleId: vehicleId,
+              );
+              for (final a in alerts) {
+                byId[a.id] = a;
+              }
+            } catch (_) {}
+            try {
+              final diag = await _manageTelemetry.getDiagnostics(vehicleId);
+              for (final a in [...diag.activeAlerts, ...diag.recentAlerts]) {
+                final existing = byId[a.id];
+                if (existing == null ||
+                    (existing.sensorValues.isEmpty &&
+                        a.sensorValues.isNotEmpty)) {
+                  byId[a.id] = a;
+                }
+              }
+            } catch (_) {}
+          }),
+          ...registrations.map((reg) async {
+            try {
+              final alerts = await _manageTelemetry.getRegistrationDtcAlerts(
+                registrationId: reg.id,
+              );
+              for (final a in alerts) {
+                byId.putIfAbsent(a.id, () => a);
+              }
+            } catch (_) {}
+          }),
+        ]);
+        dtcAlerts = byId.values.toList();
       }
 
       isLoading = false;

@@ -80,7 +80,7 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
             ? _viewModel.registrations.first.vehicleId
             : _viewModel.dtcAlerts.isNotEmpty
                 ? _viewModel.dtcAlerts.first.vehicleId
-                : '');
+                : _viewModel.fallbackVehicleId);
     if (targetVehicleId.isEmpty) {
       DriveOSToast.show(
         context,
