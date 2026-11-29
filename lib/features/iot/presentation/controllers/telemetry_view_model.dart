@@ -33,7 +33,7 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Latest error message, if any.
   String? errorMessage;
 
-  /// Active severity filter (`null`, `CRITICAL`, `HIGH`, `WARNING`, `LOW`).
+  /// Active severity filter (`null`, `CRITICAL`, `WARNING`).
   String? severityFilter;
 
   /// OBD2 hardware devices registered in the active branch.
@@ -48,11 +48,28 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
 
-  /// Updates [severityFilter] and reloads telemetry.
-  Future<void> filterBySeverity(String? severity) {
-    if (severityFilter == severity) return Future.value();
+  /// Returns [dtcAlerts] filtered by [severity] group (`null`, `CRITICAL`,
+  /// or `WARNING`).
+  List<DtcAlert> alertsForSeverity(String? severity) {
+    if (severity == null) return dtcAlerts;
+    final upper = severity.toUpperCase();
+    if (upper == 'CRITICAL') {
+      return dtcAlerts.where((a) {
+        final s = a.severity.toUpperCase();
+        return s == 'CRITICAL' || s == 'HIGH';
+      }).toList();
+    }
+    return dtcAlerts.where((a) {
+      final s = a.severity.toUpperCase();
+      return s == 'WARNING' || s == 'MODERATE' || s == 'LOW';
+    }).toList();
+  }
+
+  /// Updates [severityFilter] and notifies listeners.
+  Future<void> filterBySeverity(String? severity) async {
+    if (severityFilter == severity) return;
     severityFilter = severity;
-    return loadTelemetry();
+    notifyListeners();
   }
 
   /// Loads OBD2 devices, active registrations, and DTC alerts for [branchId].
@@ -87,10 +104,7 @@ class TelemetryViewModel extends ChangeNotifier {
         final alertLists = await Future.wait(
           vehicleIds.map(
             (vehicleId) => _manageTelemetry
-                .getVehicleDtcAlerts(
-                  vehicleId: vehicleId,
-                  severity: severityFilter,
-                )
+                .getVehicleDtcAlerts(vehicleId: vehicleId)
                 .catchError((_) => <DtcAlert>[]),
           ),
         );
@@ -126,6 +140,37 @@ class TelemetryViewModel extends ChangeNotifier {
       devices = [created, ...devices];
       isLoading = false;
       notifyListeners();
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Links [obd2DeviceId] to [vehicleId] in the active branch.
+  Future<bool> linkDeviceToVehicle({
+    required String obd2DeviceId,
+    required String vehicleId,
+  }) async {
+    if (activeBranchId.isEmpty) {
+      errorMessage = 'Please select an active branch first.';
+      notifyListeners();
+      return false;
+    }
+
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _manageDevices.linkDevice(
+        obd2DeviceId: obd2DeviceId,
+        branchId: activeBranchId,
+        vehicleId: vehicleId,
+      );
+      await loadTelemetry(activeBranchId);
       return true;
     } catch (error) {
       errorMessage = error.toString().replaceFirst('Exception: ', '');

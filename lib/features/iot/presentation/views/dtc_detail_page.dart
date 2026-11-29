@@ -57,8 +57,15 @@ class DtcDetailPage extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: DriveOSColors.borderSlate),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withAlpha(9),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
