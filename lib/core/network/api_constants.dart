@@ -9,7 +9,7 @@ class ApiConstants {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue:
-        'https://erp-api-gateway.thankfuldune-3cb85e4d.centralus.azurecontainerapps.io',
+        'https://erp-api-gateway.happyocean-a609593b.centralus.azurecontainerapps.io',
   );
 
   /// Default timeout duration for HTTP requests.
