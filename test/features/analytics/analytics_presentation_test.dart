@@ -23,6 +23,35 @@ class _FakeAnalyticsRepository implements AnalyticsRepository {
       );
 
   @override
+  Future<List<BranchFinancialSnapshot>> getBranchFinancial({
+    required String branchId,
+    String? startDate,
+    String? endDate,
+  }) async =>
+      const [
+        BranchFinancialSnapshot(
+          id: 'snap-1',
+          branchId: 'br-1',
+          snapshotDate: '2026-11-24',
+          totalRevenue: 12500,
+          completedWorkOrdersCount: 18,
+          totalAppointmentsCount: 9,
+          lowStockAlertsCount: 3,
+          dtcAlertsCount: 2,
+        ),
+      ];
+
+  @override
+  Future<NetworkAnalyticsSummary> getNetworkSummary() async =>
+      const NetworkAnalyticsSummary(
+        totalActiveBranchesCount: 2,
+        totalNetworkRevenue: 25000,
+        totalNetworkCompletedWorkOrders: 30,
+        totalNetworkAppointments: 15,
+        totalNetworkDtcAlerts: 2,
+      );
+
+  @override
   Future<TenantAnalyticsSummary> getTenantSummary() async =>
       const TenantAnalyticsSummary(
         tenantId: 't-1',
@@ -105,15 +134,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Miraflores HQ'), findsOneWidget);
-    expect(find.text('S/ 12500'), findsOneWidget);
-    expect(find.text('18'), findsOneWidget);
+    expect(find.text('S/ 12,500.00'), findsWidgets);
+    expect(find.text('Network: S/ 25,000.00'), findsOneWidget);
     expect(find.text('Active DTC Alerts (2)'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('2026-11'),
+      find.text('Operational activity'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('2026-11'), findsOneWidget);
+    expect(find.text('Operational activity'), findsOneWidget);
   });
 
   testWidgets('EmployeeDashboardPage renders personal KPIs and assigned orders',

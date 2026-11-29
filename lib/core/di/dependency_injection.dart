@@ -693,6 +693,7 @@ void setupDependencies() {
         getAnalytics: getIt<GetAnalytics>(),
         sessionStorage: getIt<SessionStorage>(),
         eventBus: getIt<DomainEventBus>(),
+        manageWorkOrders: getIt<ManageWorkOrders>(),
       ),
     );
   }
