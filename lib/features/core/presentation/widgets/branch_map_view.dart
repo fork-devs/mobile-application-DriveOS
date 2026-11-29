@@ -47,6 +47,7 @@ class _BranchMapViewState extends State<BranchMapView>
   bool _showCard = true;
   bool _styleLoaded = false;
   bool _updatingPositions = false;
+  Size _mapViewportSize = Size.zero;
   Map<String, math.Point<double>> _pinScreenPoints = {};
 
   List<Branch> get _geolocatedBranches => widget.branches
@@ -85,8 +86,62 @@ class _BranchMapViewState extends State<BranchMapView>
 
   @override
   void dispose() {
+    _mapController?.removeListener(_onCameraChanged);
     _pulseController.dispose();
     super.dispose();
+  }
+
+  void _onCameraChanged() {
+    final controller = _mapController;
+    final cam = controller?.cameraPosition;
+    if (cam == null ||
+        _mapViewportSize.isEmpty ||
+        cam.tilt.abs() > 0.01 ||
+        cam.bearing.abs() > 0.01) {
+      _updatePinScreenPositions();
+      return;
+    }
+
+    final geolocated = _geolocatedBranches;
+    if (geolocated.isEmpty) return;
+
+    final next = <String, math.Point<double>>{};
+    for (final branch in geolocated) {
+      next[branch.id] = _projectWebMercator(
+        LatLng(branch.latitude!, branch.longitude!),
+        cam,
+        _mapViewportSize,
+      );
+    }
+    if (mounted) {
+      setState(() => _pinScreenPoints = next);
+    }
+  }
+
+  math.Point<double> _projectWebMercator(
+    LatLng point,
+    CameraPosition camera,
+    Size viewport,
+  ) {
+    final scale = 512.0 * math.pow(2.0, camera.zoom);
+
+    double projectX(double lng) => (lng + 180.0) / 360.0 * scale;
+
+    double projectY(double lat) {
+      final sinLat = math.sin(lat.clamp(-85.05112878, 85.05112878) * math.pi / 180.0);
+      final y = 0.5 - math.log((1.0 + sinLat) / (1.0 - sinLat)) / (4.0 * math.pi);
+      return y * scale;
+    }
+
+    final centerX = projectX(camera.target.longitude);
+    final centerY = projectY(camera.target.latitude);
+    final px = projectX(point.longitude);
+    final py = projectY(point.latitude);
+
+    return math.Point<double>(
+      (viewport.width / 2.0) + (px - centerX),
+      (viewport.height / 2.0) + (py - centerY),
+    );
   }
 
   Future<void> _updatePinScreenPositions() async {
@@ -187,31 +242,36 @@ class _BranchMapViewState extends State<BranchMapView>
       (_focusedBranch ?? geolocated.first).longitude!,
     );
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        MapLibreMap(
-          styleString: MinimalistMapConfig.styleUrl,
-          initialCameraPosition: CameraPosition(
-            target: initialTarget,
-            zoom: 13.2,
-          ),
-          trackCameraPosition: true,
-          compassEnabled: false,
-          myLocationEnabled: false,
-          onMapCreated: (controller) {
-            _mapController = controller;
-          },
-          onStyleLoadedCallback: () {
-            _styleLoaded = true;
-            _updatePinScreenPositions();
-          },
-          onCameraMove: (_) => _updatePinScreenPositions(),
-          onCameraIdle: _updatePinScreenPositions,
-          onMapClick: (_, _) {
-            if (_showCard) setState(() => _showCard = false);
-          },
-        ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _mapViewportSize = constraints.biggest;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            MapLibreMap(
+              styleString: MinimalistMapConfig.styleUrl,
+              initialCameraPosition: CameraPosition(
+                target: initialTarget,
+                zoom: 13.2,
+              ),
+              trackCameraPosition: true,
+              compassEnabled: false,
+              myLocationEnabled: false,
+              onMapCreated: (controller) {
+                _mapController?.removeListener(_onCameraChanged);
+                _mapController = controller;
+                controller.addListener(_onCameraChanged);
+              },
+              onStyleLoadedCallback: () {
+                _styleLoaded = true;
+                _updatePinScreenPositions();
+              },
+              onCameraMove: (_) => _onCameraChanged(),
+              onCameraIdle: _updatePinScreenPositions,
+              onMapClick: (_, _) {
+                if (_showCard) setState(() => _showCard = false);
+              },
+            ),
         ...geolocated.map((branch) {
           final point = _pinScreenPoints[branch.id];
           if (point == null) return const SizedBox.shrink();
@@ -274,7 +334,9 @@ class _BranchMapViewState extends State<BranchMapView>
               ),
             ),
           ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
