@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:mobile_application_driveos/core/auth/mobile_role_scope.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
@@ -9,12 +8,12 @@ import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
-import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
 import 'package:mobile_application_driveos/features/core/presentation/controllers/branch_selection_view_model.dart';
+import 'package:mobile_application_driveos/features/core/presentation/widgets/branch_cover_picker.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/branch_list_card.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/branch_location_picker.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/branch_map_view.dart';
@@ -95,6 +94,8 @@ class _BranchSelectionPageState extends State<BranchSelectionPage> {
 
     double? pickedLat = existingBranch?.latitude;
     double? pickedLng = existingBranch?.longitude;
+    String? bannerFilePath;
+    var isSaving = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -120,45 +121,64 @@ class _BranchSelectionPageState extends State<BranchSelectionPage> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        isEditing
-                            ? loc.translate('edit_branch')
-                            : loc.translate('new_branch'),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: DriveOSColors.graphiteText,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: codeController,
-                        decoration: authInputDecoration(
-                          hintText: loc.translate('branch_code'),
-                          prefixIcon: Icons.qr_code_rounded,
-                        ),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isEditing
+                                  ? loc.translate('edit_branch')
+                                  : loc.translate('new_branch'),
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                color: DriveOSColors.graphiteText,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
+                      BranchCoverPicker(
+                        initialImageUrl: existingBranch?.bannerImageUrl,
+                        onFilePathChanged: (path) => bannerFilePath = path,
+                      ),
+                      const SizedBox(height: 14),
                       TextFormField(
                         controller: nameController,
                         decoration: authInputDecoration(
                           hintText: loc.translate('branch_name'),
                           prefixIcon: Icons.storefront_outlined,
-                        ),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
+                        ).copyWith(labelText: loc.translate('branch_name')),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? 'Required'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: codeController,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: authInputDecoration(
+                          hintText: loc.translate('branch_code'),
+                          prefixIcon: Icons.qr_code_rounded,
+                        ).copyWith(labelText: loc.translate('branch_code')),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? 'Required'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: addressController,
                         decoration: authInputDecoration(
                           hintText: loc.translate('branch_address'),
-                          prefixIcon: Icons.place_outlined,
-                        ),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
+                          prefixIcon: Icons.location_on_outlined,
+                        ).copyWith(labelText: loc.translate('branch_address')),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? 'Required'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -167,65 +187,64 @@ class _BranchSelectionPageState extends State<BranchSelectionPage> {
                         decoration: authInputDecoration(
                           hintText: loc.translate('branch_phone'),
                           prefixIcon: Icons.phone_outlined,
-                        ),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
+                        ).copyWith(labelText: loc.translate('branch_phone')),
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.map_outlined),
-                        label: Text(
-                          pickedLat != null && pickedLng != null
-                              ? '${loc.translate('location_selected')}: '
-                                  '${pickedLat!.toStringAsFixed(4)}, '
-                                  '${pickedLng!.toStringAsFixed(4)}'
-                              : loc.translate('pick_location'),
-                        ),
-                        onPressed: () async {
-                          final picked = await Navigator.of(context).push<LatLng>(
-                            MaterialPageRoute(
-                              builder: (_) => BranchLocationPicker(
-                                initialLatitude: pickedLat,
-                                initialLongitude: pickedLng,
-                                onLocationPicked: (coords) {},
-                              ),
-                            ),
-                          );
-                          if (picked != null) {
-                            setModalState(() {
-                              pickedLat = picked.latitude;
-                              pickedLng = picked.longitude;
-                            });
+                      const SizedBox(height: 16),
+                      BranchLocationPicker(
+                        initialLatitude: pickedLat,
+                        initialLongitude: pickedLng,
+                        onLocationPicked: (coords) {
+                          setModalState(() {
+                            pickedLat = coords.latitude;
+                            pickedLng = coords.longitude;
+                          });
+                        },
+                        onAddressResolved: (addr) {
+                          if (addressController.text.trim().isEmpty) {
+                            addressController.text = addr;
                           }
                         },
                       ),
-                      const SizedBox(height: 18),
-                      DriveOSPrimaryPillButton(
-                        label: loc.translate('save'),
-                        onPressed: () async {
+                      const SizedBox(height: 20),
+                      DriveOSLiquidButton(
+                        label: isEditing
+                            ? loc.translate('save')
+                            : loc.translate('new_branch'),
+                        expand: true,
+                        height: 48,
+                        borderRadius: 14,
+                        onPressed: () {
+                          if (isSaving) return;
                           if (!formKey.currentState!.validate()) return;
-                          final ok = isEditing
-                              ? await _viewModel.updateBranch(
-                                  branchId: existingBranch.id,
-                                  code: codeController.text,
-                                  name: nameController.text,
-                                  address: addressController.text,
-                                  phone: phoneController.text,
-                                  latitude: pickedLat,
-                                  longitude: pickedLng,
-                                )
-                              : await _viewModel.createBranch(
-                                  workshopId: workshopId,
-                                  code: codeController.text,
-                                  name: nameController.text,
-                                  address: addressController.text,
-                                  phone: phoneController.text,
-                                  latitude: pickedLat,
-                                  longitude: pickedLng,
-                                );
-                          if (ok && sheetContext.mounted) {
-                            Navigator.of(sheetContext).pop();
-                          }
+                          setModalState(() => isSaving = true);
+                          () async {
+                            final ok = isEditing
+                                ? await _viewModel.updateBranch(
+                                    branchId: existingBranch.id,
+                                    code: codeController.text,
+                                    name: nameController.text,
+                                    address: addressController.text,
+                                    phone: phoneController.text,
+                                    bannerFilePath: bannerFilePath,
+                                    latitude: pickedLat,
+                                    longitude: pickedLng,
+                                  )
+                                : await _viewModel.createBranch(
+                                    workshopId: workshopId,
+                                    code: codeController.text,
+                                    name: nameController.text,
+                                    address: addressController.text,
+                                    phone: phoneController.text,
+                                    bannerFilePath: bannerFilePath,
+                                    latitude: pickedLat,
+                                    longitude: pickedLng,
+                                  );
+                            if (!sheetContext.mounted) return;
+                            setModalState(() => isSaving = false);
+                            if (ok) {
+                              Navigator.of(sheetContext).pop();
+                            }
+                          }();
                         },
                       ),
                     ],
