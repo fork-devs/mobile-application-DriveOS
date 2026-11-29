@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:mobile_application_driveos/core/services/nominatim_geocoding_service.dart';
@@ -47,6 +49,7 @@ class _BranchLocationPickerState extends State<BranchLocationPicker> {
   Circle? _pickedCircle;
   LatLng? _pickedPoint;
   bool _styleLoaded = false;
+  bool _mapReady = false;
   bool _isSearching = false;
   List<GeocodingPlace> _searchResults = const [];
   Timer? _debounce;
@@ -59,6 +62,11 @@ class _BranchLocationPickerState extends State<BranchLocationPicker> {
     if (widget.initialLatitude != null && widget.initialLongitude != null) {
       _pickedPoint = LatLng(widget.initialLatitude!, widget.initialLongitude!);
     }
+    Future.delayed(const Duration(milliseconds: 260), () {
+      if (mounted) {
+        setState(() => _mapReady = true);
+      }
+    });
   }
 
   @override
@@ -320,25 +328,41 @@ class _BranchLocationPickerState extends State<BranchLocationPicker> {
             ),
             child: Stack(
               children: [
-                MapLibreMap(
-                  styleString: MinimalistMapConfig.styleUrl,
-                  initialCameraPosition: CameraPosition(
-                    target: center,
-                    zoom: _pickedPoint != null ? 15.0 : 12.5,
+                if (_mapReady)
+                  MapLibreMap(
+                    styleString: MinimalistMapConfig.styleUrl,
+                    initialCameraPosition: CameraPosition(
+                      target: center,
+                      zoom: _pickedPoint != null ? 15.0 : 12.5,
+                    ),
+                    compassEnabled: false,
+                    rotateGesturesEnabled: false,
+                    gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+                      Factory<OneSequenceGestureRecognizer>(
+                        () => EagerGestureRecognizer(),
+                      ),
+                    },
+                    onMapCreated: (controller) {
+                      _mapController = controller;
+                    },
+                    onStyleLoadedCallback: () {
+                      _styleLoaded = true;
+                      _syncPickedCircle();
+                    },
+                    onMapClick: (_, point) {
+                      _applyPickedPoint(point);
+                    },
+                  )
+                else
+                  Container(
+                    color: DriveOSColors.surfaceVariant,
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.map_outlined,
+                      size: 28,
+                      color: Color(0xFF94A3B8),
+                    ),
                   ),
-                  compassEnabled: false,
-                  rotateGesturesEnabled: false,
-                  onMapCreated: (controller) {
-                    _mapController = controller;
-                  },
-                  onStyleLoadedCallback: () {
-                    _styleLoaded = true;
-                    _syncPickedCircle();
-                  },
-                  onMapClick: (_, point) {
-                    _applyPickedPoint(point);
-                  },
-                ),
                 Positioned(
                   top: 8,
                   right: 8,
