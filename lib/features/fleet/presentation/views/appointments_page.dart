@@ -76,61 +76,216 @@ class _AppointmentsPageState extends State<AppointmentsPage>
     final vehicleController = TextEditingController();
     final notesController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    var selectedDate = _viewModel.selectedDate;
+    var selectedTime = const TimeOfDay(hour: 9, minute: 0);
+    var isSaving = false;
 
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context).translate('new_appointment')),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: customerController,
-                decoration: const InputDecoration(labelText: 'Customer ID'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: vehicleController,
-                decoration: const InputDecoration(labelText: 'Vehicle ID'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: notesController,
-                decoration: const InputDecoration(labelText: 'Notes'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(AppLocalizations.of(context).translate('cancel')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final now = DateTime.now().add(const Duration(hours: 1));
-              final ok = await _viewModel.scheduleAppointment(
-                customerId: customerController.text,
-                vehicleId: vehicleController.text,
-                scheduledStart: now,
-                scheduledEnd: now.add(const Duration(hours: 1)),
-                notes: notesController.text,
-              );
-              if (ok && dialogContext.mounted) {
-                Navigator.of(dialogContext).pop();
-              }
-            },
-            child: Text(AppLocalizations.of(context).translate('save')),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                MediaQuery.of(context).viewInsets.bottom + 24,
+              ),
+              child: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            AppLocalizations.of(context)
+                                .translate('new_appointment'),
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: DriveOSColors.graphiteText,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => Navigator.of(sheetContext).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: customerController,
+                        decoration: authInputDecoration(
+                          hintText: 'Customer ID',
+                          prefixIcon: Icons.person_outline_rounded,
+                        ).copyWith(labelText: 'Customer ID'),
+                        validator: (v) =>
+                            v == null || v.trim().isEmpty ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: vehicleController,
+                        decoration: authInputDecoration(
+                          hintText: 'Vehicle ID',
+                          prefixIcon: Icons.directions_car_outlined,
+                        ).copyWith(labelText: 'Vehicle ID'),
+                        validator: (v) =>
+                            v == null || v.trim().isEmpty ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () async {
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: selectedDate,
+                                  firstDate: DateTime.now()
+                                      .subtract(const Duration(days: 1)),
+                                  lastDate: DateTime.now()
+                                      .add(const Duration(days: 90)),
+                                );
+                                if (picked != null) {
+                                  setModalState(() => selectedDate = picked);
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: DriveOSColors.borderSlate,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: 18,
+                                      color: DriveOSColors.primaryBlue,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${selectedDate.day}/${selectedDate.month}/${selectedDate.year}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () async {
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: selectedTime,
+                                );
+                                if (picked != null) {
+                                  setModalState(() => selectedTime = picked);
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: DriveOSColors.borderSlate,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.access_time_rounded,
+                                      size: 18,
+                                      color: DriveOSColors.primaryBlue,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      selectedTime.format(context),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: notesController,
+                        maxLines: 2,
+                        decoration: authInputDecoration(
+                          hintText: 'Notes',
+                          prefixIcon: Icons.notes_rounded,
+                        ).copyWith(labelText: 'Notes'),
+                      ),
+                      const SizedBox(height: 18),
+                      DriveOSLiquidButton(
+                        label: AppLocalizations.of(context).translate('save'),
+                        expand: true,
+                        height: 48,
+                        borderRadius: 14,
+                        onPressed: () {
+                          if (isSaving) return;
+                          if (!formKey.currentState!.validate()) return;
+                          setModalState(() => isSaving = true);
+                          () async {
+                            final start = DateTime(
+                              selectedDate.year,
+                              selectedDate.month,
+                              selectedDate.day,
+                              selectedTime.hour,
+                              selectedTime.minute,
+                            );
+                            final ok = await _viewModel.scheduleAppointment(
+                              customerId: customerController.text,
+                              vehicleId: vehicleController.text,
+                              scheduledStart: start,
+                              scheduledEnd: start.add(const Duration(hours: 1)),
+                              notes: notesController.text,
+                            );
+                            if (!sheetContext.mounted) return;
+                            setModalState(() => isSaving = false);
+                            if (ok) {
+                              Navigator.of(sheetContext).pop();
+                            }
+                          }();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -373,22 +528,36 @@ class _AppointmentCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.access_time_rounded,
-                size: 15,
-                color: Color(0xFF64748B),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  timeRange,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: DriveOSColors.graphiteText,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: DriveOSColors.primaryBlue.withAlpha(18),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: DriveOSColors.primaryBlue.withAlpha(55),
                   ),
                 ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      size: 13.5,
+                      color: DriveOSColors.primaryBlue,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      timeRange,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: DriveOSColors.primaryBlue,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -409,40 +578,156 @@ class _AppointmentCard extends StatelessWidget {
               ),
             ],
           ),
-          if (appointment.notes != null && appointment.notes!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              appointment.notes!,
-              style: const TextStyle(
-                fontSize: 13.5,
-                color: Color(0xFF475569),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(height: 1, color: DriveOSColors.borderSlate),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: DriveOSColors.warmNeutral,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: DriveOSColors.borderSlate.withAlpha(140),
               ),
             ),
-          ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.directions_car_outlined,
+                      size: 14,
+                      color: Color(0xFF64748B),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        appointment.vehicleId,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: DriveOSColors.graphiteText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (appointment.notes != null &&
+                    appointment.notes!.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    appointment.notes!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF475569),
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
           Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
-            runSpacing: 6,
+            runSpacing: 8,
             children: [
+              if (status != 'COMPLETED' && status != 'CANCELLED')
+                OutlinedButton.icon(
+                  onPressed: onCancel,
+                  icon: const Icon(Icons.close_rounded, size: 14),
+                  label: Text(loc.translate('cancel_appointment')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: DriveOSColors.severityCrimson,
+                    side: const BorderSide(
+                      color: DriveOSColors.severityCrimson,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               if (status == 'SCHEDULED' || status == 'PENDING')
-                OutlinedButton(
+                FilledButton.icon(
                   onPressed: onConfirm,
-                  child: Text(loc.translate('confirm_appointment')),
+                  icon: const Icon(Icons.check_rounded, size: 14),
+                  label: Text(loc.translate('confirm_appointment')),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: DriveOSColors.preventiveGreen,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 7,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               if (status == 'CONFIRMED')
-                OutlinedButton(
+                OutlinedButton.icon(
                   onPressed: onCheckIn,
-                  child: Text(loc.translate('checkin_appointment')),
+                  icon: const Icon(Icons.login_rounded, size: 14),
+                  label: Text(loc.translate('checkin_appointment')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: DriveOSColors.secondaryTeal,
+                    side: const BorderSide(color: DriveOSColors.secondaryTeal),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               if (status == 'CHECKED_IN' || status == 'CONFIRMED')
-                FilledButton(
+                OutlinedButton.icon(
                   onPressed: onComplete,
-                  child: Text(loc.translate('complete_appointment')),
-                ),
-              if (status != 'COMPLETED' && status != 'CANCELLED')
-                TextButton(
-                  onPressed: onCancel,
-                  child: Text(loc.translate('cancel_appointment')),
+                  icon: const Icon(Icons.done_all_rounded, size: 14),
+                  label: Text(loc.translate('complete_appointment')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: DriveOSColors.primaryBlue,
+                    side: const BorderSide(color: DriveOSColors.primaryBlue),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
             ],
           ),
