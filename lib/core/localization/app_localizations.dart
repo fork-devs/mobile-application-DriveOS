@@ -289,6 +289,9 @@ class AppLocalizations {
       'general_inspection': 'General inspection',
       'no_work_orders_admin_subtitle': 'Register a new work order to get started.',
       'no_work_orders_staff_subtitle': 'No work orders available in this branch.',
+      'bay_management_prefix': 'Bay Management',
+      'no_appointments_subtitle':
+          'Select another day or schedule a new appointment to get started.',
       'current_stock_label': 'Current stock',
       'dtc_detail_title': 'DTC Fault Detail',
       'open_work_order': 'Open Work Order',
@@ -541,6 +544,9 @@ class AppLocalizations {
       'no_work_orders_admin_subtitle': 'Registra una nueva orden para comenzar.',
       'no_work_orders_staff_subtitle':
           'No hay órdenes de trabajo disponibles en esta sede.',
+      'bay_management_prefix': 'Gestión de Bahías',
+      'no_appointments_subtitle':
+          'Selecciona otro día o agenda una nueva cita para comenzar.',
       'current_stock_label': 'Stock actual',
       'dtc_detail_title': 'Detalle de Falla DTC',
       'open_work_order': 'Abrir Orden de Trabajo',
