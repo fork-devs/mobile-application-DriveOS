@@ -79,14 +79,6 @@ class BranchSelectionViewModel extends ChangeNotifier {
         branches = [];
       }
 
-      final activeBranchId = _sessionStorage.activeBranchId;
-      if (activeBranchId != null && branches.isNotEmpty) {
-        selectedBranch = branches.cast<Branch?>().firstWhere(
-              (b) => b?.id == activeBranchId,
-              orElse: () => null,
-            );
-      }
-
       isLoading = false;
       notifyListeners();
     } catch (error) {
