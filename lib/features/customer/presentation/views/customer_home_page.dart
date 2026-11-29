@@ -6,6 +6,7 @@ import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_floating_nav_bar.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_navy_banner_fallback.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
@@ -576,20 +577,13 @@ class _VehiclesTab extends StatelessWidget {
                       ? Image.network(
                           v.imageUrl!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.directions_car_rounded,
-                            color: DriveOSColors.primaryBlue,
-                            size: 28,
+                          errorBuilder: (_, _, _) =>
+                              const DriveOSNavyBannerFallback(
+                            watermarkIcon: Icons.directions_car_rounded,
                           ),
                         )
-                      : Container(
-                          color:
-                              DriveOSColors.primaryBlue.withValues(alpha: 0.08),
-                          child: const Icon(
-                            Icons.directions_car_rounded,
-                            color: DriveOSColors.primaryBlue,
-                            size: 28,
-                          ),
+                      : const DriveOSNavyBannerFallback(
+                          watermarkIcon: Icons.directions_car_rounded,
                         ),
                 ),
               ),
