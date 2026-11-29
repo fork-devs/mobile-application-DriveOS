@@ -11,12 +11,15 @@ import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart
 import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
+import 'package:mobile_application_driveos/features/inventory/application/inventory_application.dart';
 import 'package:mobile_application_driveos/features/inventory/domain/inventory_domain.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/controllers/inventory_view_model.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/views/product_detail_page.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/widgets/product_thumbnail.dart';
+import 'package:mobile_application_driveos/features/inventory/presentation/widgets/register_batch_sheet.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/widgets/stock_indicator_chip.dart';
 
 /// Workshop branch inventory catalog page with search, category filter sheet,
@@ -48,6 +51,25 @@ class _InventoryPageState extends State<InventoryPage>
     'FRENOS',
     'SUSPENSION',
     'MOTOR',
+    'ILUMINACION',
+  ];
+
+  static const List<String> _productCategories = [
+    'LUBRICANTES',
+    'FILTROS',
+    'FRENOS',
+    'SUSPENSION',
+    'MOTOR',
+    'ILUMINACION',
+  ];
+
+  static const List<String> _units = [
+    'UNIT',
+    'LITRO',
+    'GALON',
+    'JUEGO',
+    'PAR',
+    'KIT',
   ];
 
   static const List<String?> _stockTabs = [
@@ -80,9 +102,13 @@ class _InventoryPageState extends State<InventoryPage>
   Future<void> _showCreateProductModal() async {
     final nameController = TextEditingController();
     final skuController = TextEditingController();
-    final categoryController = TextEditingController(text: 'LUBRICANTES');
     final priceController = TextEditingController();
     final minStockController = TextEditingController(text: '5');
+    final mpnController = TextEditingController();
+    final warehouseController = TextEditingController();
+    final descriptionController = TextEditingController();
+    var selectedCategory = _productCategories.first;
+    var selectedUnit = _units.first;
     final formKey = GlobalKey<FormState>();
     var isSaving = false;
 
@@ -156,16 +182,28 @@ class _InventoryPageState extends State<InventoryPage>
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: TextFormField(
-                              controller: categoryController,
-                              textCapitalization: TextCapitalization.characters,
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedCategory,
+                              isExpanded: true,
                               decoration: authInputDecoration(
                                 hintText: 'Category',
                                 prefixIcon: Icons.category_outlined,
                               ).copyWith(labelText: 'Category'),
-                              validator: (v) => v == null || v.trim().isEmpty
-                                  ? 'Required'
-                                  : null,
+                              items: _productCategories
+                                  .map(
+                                    (c) => DropdownMenuItem(
+                                      value: c,
+                                      child: Text(
+                                        c,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value == null) return;
+                                setModalState(() => selectedCategory = value);
+                              },
                             ),
                           ),
                         ],
@@ -206,32 +244,113 @@ class _InventoryPageState extends State<InventoryPage>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
-                      DriveOSLiquidButton(
-                        label: loc.translate('save'),
-                        expand: true,
-                        height: 48,
-                        borderRadius: 14,
-                        onPressed: () {
-                          if (isSaving) return;
-                          if (!formKey.currentState!.validate()) return;
-                          setModalState(() => isSaving = true);
-                          () async {
-                            final ok = await _viewModel.createProduct(
-                              name: nameController.text,
-                              sku: skuController.text,
-                              category: categoryController.text,
-                              salePrice: double.parse(priceController.text),
-                              minimumStock: int.parse(minStockController.text),
-                            );
-                            if (!sheetContext.mounted) return;
-                            setModalState(() => isSaving = false);
-                            if (ok) {
-                              Navigator.of(sheetContext).pop();
-                            }
-                          }();
-                        },
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedUnit,
+                              isExpanded: true,
+                              decoration: authInputDecoration(
+                                hintText: 'Unit',
+                                prefixIcon: Icons.straighten_outlined,
+                              ).copyWith(labelText: 'Unit of Measure'),
+                              items: _units
+                                  .map(
+                                    (u) => DropdownMenuItem(
+                                      value: u,
+                                      child: Text(
+                                        u,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value == null) return;
+                                setModalState(() => selectedUnit = value);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              controller: mpnController,
+                              textCapitalization: TextCapitalization.characters,
+                              decoration: authInputDecoration(
+                                hintText: 'MPN (Optional)',
+                                prefixIcon: Icons.precision_manufacturing_outlined,
+                              ).copyWith(labelText: 'MPN (Optional)'),
+                            ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: warehouseController,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: authInputDecoration(
+                          hintText: 'e.g. RACK-A2',
+                          prefixIcon: Icons.location_on_outlined,
+                        ).copyWith(labelText: 'Warehouse Location (Optional)'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: descriptionController,
+                        maxLines: 2,
+                        decoration: authInputDecoration(
+                          hintText: 'Specs or compatibility notes',
+                          prefixIcon: Icons.notes_rounded,
+                        ).copyWith(labelText: 'Description (Optional)'),
+                      ),
+                      const SizedBox(height: 18),
+                      if (isSaving)
+                        SizedBox(
+                          height: 48,
+                          child: Center(
+                            child: DriveOSInlineProgress(
+                              label: loc.translate('save'),
+                            ),
+                          ),
+                        )
+                      else
+                        DriveOSLiquidButton(
+                          label: loc.translate('save'),
+                          expand: true,
+                          height: 48,
+                          borderRadius: 14,
+                          onPressed: () {
+                            if (isSaving) return;
+                            if (!formKey.currentState!.validate()) return;
+                            setModalState(() => isSaving = true);
+                            () async {
+                              final ok = await _viewModel.createProduct(
+                                name: nameController.text,
+                                sku: skuController.text,
+                                category: selectedCategory,
+                                salePrice: double.parse(priceController.text),
+                                minimumStock: int.parse(minStockController.text),
+                                description:
+                                    descriptionController.text.trim().isEmpty
+                                        ? null
+                                        : descriptionController.text.trim(),
+                                mpn: mpnController.text.trim().isEmpty
+                                    ? null
+                                    : mpnController.text.trim(),
+                                unitOfMeasure: selectedUnit,
+                                warehouseLocation:
+                                    warehouseController.text.trim().isEmpty
+                                        ? null
+                                        : warehouseController.text.trim(),
+                              );
+                              if (!sheetContext.mounted) return;
+                              setModalState(() => isSaving = false);
+                              if (ok) {
+                                Navigator.of(sheetContext).pop();
+                              }
+                            }();
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -565,11 +684,35 @@ class _InventoryPageState extends State<InventoryPage>
                       return _ProductCard(
                         product: product,
                         onTap: () => _openProductDetail(product),
+                        onAddBatch: () => _openAddBatchSheet(product),
                       );
                     },
                   ),
       ),
     );
+  }
+
+  Future<void> _openAddBatchSheet(InventoryProduct product) async {
+    if (!getIt.isRegistered<ManageInventoryProducts>()) {
+      _openProductDetail(product);
+      return;
+    }
+    final added = await showRegisterBatchSheet(
+      context: context,
+      product: product,
+      manageProducts: getIt<ManageInventoryProducts>(),
+      branchId: _viewModel.activeBranchId,
+    );
+    if (added == true && mounted) {
+      await _viewModel.loadProducts();
+      if (mounted) {
+        DriveOSToast.show(
+          context,
+          AppLocalizations.of(context).translate('add_batch'),
+          type: DriveOSToastType.success,
+        );
+      }
+    }
   }
 }
 
@@ -577,10 +720,12 @@ class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
     required this.onTap,
+    required this.onAddBatch,
   });
 
   final InventoryProduct product;
   final VoidCallback onTap;
+  final VoidCallback onAddBatch;
 
   @override
   Widget build(BuildContext context) {
@@ -814,7 +959,7 @@ class _ProductCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     FilledButton.icon(
-                      onPressed: onTap,
+                      onPressed: onAddBatch,
                       icon: const Icon(Icons.add_rounded, size: 14),
                       label: Text(loc.translate('add_batch_btn')),
                       style: FilledButton.styleFrom(

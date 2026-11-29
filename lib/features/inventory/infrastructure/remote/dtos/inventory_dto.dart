@@ -23,6 +23,18 @@ class ProductBatchDto {
   /// Creation timestamp.
   final DateTime? createdAt;
 
+  /// Optional supplier identifier.
+  final String? supplierId;
+
+  /// Optional purchase order identifier.
+  final String? purchaseOrderId;
+
+  /// Optional goods receipt identifier.
+  final String? goodsReceiptId;
+
+  /// Optional supplier invoice number.
+  final String? invoiceNumber;
+
   /// Creates a [ProductBatchDto].
   const ProductBatchDto({
     required this.id,
@@ -32,6 +44,10 @@ class ProductBatchDto {
     required this.purchasePrice,
     this.expirationDate,
     this.createdAt,
+    this.supplierId,
+    this.purchaseOrderId,
+    this.goodsReceiptId,
+    this.invoiceNumber,
   });
 
   /// Deserializes [json] using Dart 3 map pattern matching.
@@ -52,6 +68,10 @@ class ProductBatchDto {
         createdAt: json['createdAt'] != null
             ? DateTime.tryParse(json['createdAt'].toString())
             : null,
+        supplierId: json['supplierId']?.toString(),
+        purchaseOrderId: json['purchaseOrderId']?.toString(),
+        goodsReceiptId: json['goodsReceiptId']?.toString(),
+        invoiceNumber: json['invoiceNumber']?.toString(),
       );
     }
     throw const FormatException('Invalid or incomplete ProductBatch JSON.');
@@ -66,6 +86,10 @@ class ProductBatchDto {
         purchasePrice: purchasePrice,
         expirationDate: expirationDate,
         createdAt: createdAt,
+        supplierId: supplierId,
+        purchaseOrderId: purchaseOrderId,
+        goodsReceiptId: goodsReceiptId,
+        invoiceNumber: invoiceNumber,
       );
 }
 
@@ -104,6 +128,21 @@ class InventoryProductDto {
   /// Optional image URL.
   final String? imageUrl;
 
+  /// Optional manufacturer part number (MPN).
+  final String? mpn;
+
+  /// Unit of measure (`UNIT`, `LITRO`, `GALON`, etc.).
+  final String unitOfMeasure;
+
+  /// Optional warehouse shelf/bin location.
+  final String? warehouseLocation;
+
+  /// Optional maximum stock threshold.
+  final int? maximumStock;
+
+  /// Optional vehicle compatibility notes.
+  final String? compatibility;
+
   /// Associated batches.
   final List<ProductBatchDto> batches;
 
@@ -120,6 +159,11 @@ class InventoryProductDto {
     required this.currentStock,
     required this.lowStockAlert,
     this.imageUrl,
+    this.mpn,
+    this.unitOfMeasure = 'UNIT',
+    this.warehouseLocation,
+    this.maximumStock,
+    this.compatibility,
     this.batches = const [],
   });
 
@@ -151,6 +195,11 @@ class InventoryProductDto {
         currentStock: (json['currentStock'] as num?)?.toInt() ?? 0,
         lowStockAlert: json['lowStockAlert'] == true,
         imageUrl: json['imageUrl']?.toString(),
+        mpn: json['mpn']?.toString(),
+        unitOfMeasure: json['unitOfMeasure']?.toString() ?? 'UNIT',
+        warehouseLocation: json['warehouseLocation']?.toString(),
+        maximumStock: (json['maximumStock'] as num?)?.toInt(),
+        compatibility: json['compatibility']?.toString(),
         batches: batches,
       );
     }
@@ -170,6 +219,11 @@ class InventoryProductDto {
         currentStock: currentStock,
         lowStockAlert: lowStockAlert,
         imageUrl: imageUrl,
+        mpn: mpn,
+        unitOfMeasure: unitOfMeasure,
+        warehouseLocation: warehouseLocation,
+        maximumStock: maximumStock,
+        compatibility: compatibility,
         batches: batches.map((batch) => batch.toDomain()).toList(),
       );
 }
@@ -374,5 +428,157 @@ class StockBalanceDto {
         totalOut: totalOut,
         totalReserved: totalReserved,
         availableStock: availableStock,
+      );
+}
+
+/// Wire DTO representing a `SupplierResponse`.
+class SupplierDto {
+  /// Supplier identifier.
+  final String id;
+
+  /// Commercial or legal name.
+  final String name;
+
+  /// Optional tax ID.
+  final String? taxId;
+
+  /// Optional contact person name.
+  final String? contactName;
+
+  /// Optional phone number.
+  final String? phone;
+
+  /// Optional email address.
+  final String? email;
+
+  /// Optional payment terms.
+  final String? paymentTerms;
+
+  /// Optional lead time in days.
+  final int? leadTimeDays;
+
+  /// Whether the supplier is active.
+  final bool active;
+
+  /// Creates a [SupplierDto].
+  const SupplierDto({
+    required this.id,
+    required this.name,
+    this.taxId,
+    this.contactName,
+    this.phone,
+    this.email,
+    this.paymentTerms,
+    this.leadTimeDays,
+    this.active = true,
+  });
+
+  /// Deserializes [json] using Dart 3 map pattern matching.
+  factory SupplierDto.fromJson(Map<String, dynamic> json) {
+    if (json case {
+      'id': final String id,
+      'name': final String name,
+    }) {
+      return SupplierDto(
+        id: id,
+        name: name,
+        taxId: json['taxId']?.toString(),
+        contactName: json['contactName']?.toString(),
+        phone: json['phone']?.toString(),
+        email: json['email']?.toString(),
+        paymentTerms: json['paymentTerms']?.toString(),
+        leadTimeDays: (json['leadTimeDays'] as num?)?.toInt(),
+        active: json['active'] != false,
+      );
+    }
+    throw const FormatException('Invalid or incomplete Supplier JSON.');
+  }
+
+  /// Converts this DTO into a [Supplier] domain entity.
+  Supplier toDomain() => Supplier(
+        id: id,
+        name: name,
+        taxId: taxId,
+        contactName: contactName,
+        phone: phone,
+        email: email,
+        paymentTerms: paymentTerms,
+        leadTimeDays: leadTimeDays,
+        active: active,
+      );
+}
+
+/// Wire DTO representing a `GoodsReceiptResponse`.
+class GoodsReceiptDto {
+  /// Receipt identifier.
+  final String id;
+
+  /// Branch identifier.
+  final String branchId;
+
+  /// Supplier identifier.
+  final String supplierId;
+
+  /// Optional purchase order identifier.
+  final String? purchaseOrderId;
+
+  /// Internal receipt number.
+  final String? receiptNumber;
+
+  /// Supplier invoice number.
+  final String invoiceNumber;
+
+  /// Optional notes.
+  final String? notes;
+
+  /// Creation timestamp.
+  final DateTime? createdAt;
+
+  /// Creates a [GoodsReceiptDto].
+  const GoodsReceiptDto({
+    required this.id,
+    required this.branchId,
+    required this.supplierId,
+    this.purchaseOrderId,
+    this.receiptNumber,
+    required this.invoiceNumber,
+    this.notes,
+    this.createdAt,
+  });
+
+  /// Deserializes [json] using Dart 3 map pattern matching.
+  factory GoodsReceiptDto.fromJson(Map<String, dynamic> json) {
+    if (json case {
+      'id': final String id,
+      'branchId': final String branchId,
+      'supplierId': final String supplierId,
+      'invoiceNumber': final String invoiceNumber,
+    }) {
+      return GoodsReceiptDto(
+        id: id,
+        branchId: branchId,
+        supplierId: supplierId,
+        purchaseOrderId: json['purchaseOrderId']?.toString(),
+        receiptNumber: json['receiptNumber']?.toString(),
+        invoiceNumber: invoiceNumber,
+        notes: json['notes']?.toString(),
+        createdAt: json['createdAt'] != null
+            ? DateTime.tryParse(json['createdAt'].toString())
+            : null,
+      );
+    }
+    throw const FormatException('Invalid or incomplete GoodsReceipt JSON.');
+  }
+
+  /// Converts this DTO into a [GoodsReceipt] domain entity.
+  GoodsReceipt toDomain() => GoodsReceipt(
+        id: id,
+        branchId: branchId,
+        supplierId: supplierId,
+        purchaseOrderId: purchaseOrderId,
+        receiptNumber: receiptNumber,
+        invoiceNumber: invoiceNumber,
+        notes: notes,
+        createdAt: createdAt,
       );
 }

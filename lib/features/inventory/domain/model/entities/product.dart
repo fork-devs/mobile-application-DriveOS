@@ -21,6 +21,18 @@ class ProductBatch {
   /// Creation timestamp.
   final DateTime? createdAt;
 
+  /// Optional supplier identifier for batch traceability.
+  final String? supplierId;
+
+  /// Optional purchase order identifier.
+  final String? purchaseOrderId;
+
+  /// Optional goods receipt identifier.
+  final String? goodsReceiptId;
+
+  /// Optional supplier invoice or guide number.
+  final String? invoiceNumber;
+
   /// Creates a [ProductBatch].
   const ProductBatch({
     required this.id,
@@ -30,6 +42,10 @@ class ProductBatch {
     required this.purchasePrice,
     this.expirationDate,
     this.createdAt,
+    this.supplierId,
+    this.purchaseOrderId,
+    this.goodsReceiptId,
+    this.invoiceNumber,
   });
 }
 
@@ -68,6 +84,21 @@ class InventoryProduct {
   /// Optional product image URL.
   final String? imageUrl;
 
+  /// Optional manufacturer part number (MPN).
+  final String? mpn;
+
+  /// Unit of measure (`UNIT`, `LITRO`, `GALON`, etc.).
+  final String unitOfMeasure;
+
+  /// Optional warehouse shelf/bin location.
+  final String? warehouseLocation;
+
+  /// Optional maximum stock threshold.
+  final int? maximumStock;
+
+  /// Optional vehicle compatibility notes.
+  final String? compatibility;
+
   /// Stock batches associated with this product.
   final List<ProductBatch> batches;
 
@@ -84,6 +115,11 @@ class InventoryProduct {
     required this.currentStock,
     required this.lowStockAlert,
     this.imageUrl,
+    this.mpn,
+    this.unitOfMeasure = 'UNIT',
+    this.warehouseLocation,
+    this.maximumStock,
+    this.compatibility,
     this.batches = const [],
   });
 }

@@ -14,6 +14,7 @@ import 'package:mobile_application_driveos/features/auth/presentation/widgets/au
 import 'package:mobile_application_driveos/features/inventory/application/inventory_application.dart';
 import 'package:mobile_application_driveos/features/inventory/domain/inventory_domain.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/widgets/product_thumbnail.dart';
+import 'package:mobile_application_driveos/features/inventory/presentation/widgets/register_batch_sheet.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/widgets/stock_indicator_chip.dart';
 
 /// Detail view for an [InventoryProduct] showing its photo/placeholder, KPI
@@ -373,229 +374,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Future<void> _showAddBatchDialog() async {
     final loc = AppLocalizations.of(context);
-    final batchCtrl = TextEditingController();
-    final qtyCtrl = TextEditingController();
-    final priceCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    DateTime? expirationDate;
-    var isSaving = false;
-
-    final added = await showModalBottomSheet<bool>(
+    final added = await showRegisterBatchSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              20,
-              20,
-              MediaQuery.of(context).viewInsets.bottom + 24,
-            ),
-            child: Form(
-              key: formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                loc.translate('add_batch'),
-                                style: const TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w800,
-                                  color: DriveOSColors.graphiteText,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${_product.sku} · ${_product.name}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: DriveOSColors.primaryBlue,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(sheetCtx).pop(false),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: batchCtrl,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: authInputDecoration(
-                        hintText: 'LOT-2026-01',
-                        prefixIcon: Icons.qr_code_rounded,
-                      ).copyWith(labelText: 'Batch Number'),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'Required' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: qtyCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: authInputDecoration(
-                              hintText: '10',
-                              prefixIcon: Icons.inventory_2_outlined,
-                            ).copyWith(labelText: 'Quantity'),
-                            validator: (v) {
-                              final q = int.tryParse(v ?? '');
-                              return q == null || q <= 0
-                                  ? 'Invalid quantity'
-                                  : null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextFormField(
-                            controller: priceCtrl,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: authInputDecoration(
-                              hintText: '0.00',
-                              prefixIcon: Icons.payments_outlined,
-                            ).copyWith(labelText: 'Purchase Price (S/)'),
-                            validator: (v) {
-                              final p = double.tryParse(v ?? '');
-                              return p == null || p <= 0
-                                  ? 'Invalid price'
-                                  : null;
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    InkWell(
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate:
-                              DateTime.now().add(const Duration(days: 365)),
-                          firstDate: DateTime.now(),
-                          lastDate:
-                              DateTime.now().add(const Duration(days: 365 * 5)),
-                        );
-                        if (picked != null) {
-                          setModalState(() => expirationDate = picked);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 13,
-                        ),
-                        decoration: BoxDecoration(
-                          color: DriveOSColors.warmNeutral,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: DriveOSColors.borderSlate,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.event_outlined,
-                              size: 18,
-                              color: DriveOSColors.primaryBlue,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                expirationDate != null
-                                    ? 'Expires: ${DateFormat('yyyy-MM-dd').format(expirationDate!)}'
-                                    : 'Expiration date (optional)',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: expirationDate != null
-                                      ? DriveOSColors.graphiteText
-                                      : const Color(0xFF64748B),
-                                ),
-                              ),
-                            ),
-                            if (expirationDate != null)
-                              GestureDetector(
-                                onTap: () =>
-                                    setModalState(() => expirationDate = null),
-                                child: const Icon(
-                                  Icons.close_rounded,
-                                  size: 17,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    DriveOSLiquidButton(
-                      label: loc.translate('save'),
-                      expand: true,
-                      height: 48,
-                      borderRadius: 14,
-                      onPressed: () {
-                        if (isSaving) return;
-                        if (!formKey.currentState!.validate()) return;
-                        setModalState(() => isSaving = true);
-                        () async {
-                          try {
-                            await _manageProducts.addBatch(
-                              productId: _product.id,
-                              batchNumber: batchCtrl.text,
-                              quantity: int.parse(qtyCtrl.text.trim()),
-                              purchasePrice: double.parse(
-                                priceCtrl.text.trim(),
-                              ),
-                              expirationDate: expirationDate,
-                            );
-                            if (sheetCtx.mounted) {
-                              Navigator.of(sheetCtx).pop(true);
-                            }
-                          } catch (e) {
-                            if (!sheetCtx.mounted) return;
-                            setModalState(() => isSaving = false);
-                            DriveOSToast.show(
-                              sheetCtx,
-                              e.toString().replaceFirst('Exception: ', ''),
-                              type: DriveOSToastType.error,
-                            );
-                          }
-                        }();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+      product: _product,
+      manageProducts: _manageProducts,
+      branchId: _product.branchId,
     );
 
     if (added == true && mounted) {
@@ -723,6 +506,30 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                   ),
                                 ),
                               ],
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _DetailMetaChip(
+                                    icon: Icons.straighten_outlined,
+                                    label: _product.unitOfMeasure,
+                                  ),
+                                  if (_product.mpn != null &&
+                                      _product.mpn!.isNotEmpty)
+                                    _DetailMetaChip(
+                                      icon: Icons
+                                          .precision_manufacturing_outlined,
+                                      label: 'MPN: ${_product.mpn!}',
+                                    ),
+                                  if (_product.warehouseLocation != null &&
+                                      _product.warehouseLocation!.isNotEmpty)
+                                    _DetailMetaChip(
+                                      icon: Icons.location_on_outlined,
+                                      label: _product.warehouseLocation!,
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -873,6 +680,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                   color: Color(0xFF64748B),
                                 ),
                               ),
+                              if (batch.invoiceNumber != null &&
+                                  batch.invoiceNumber!.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Doc: ${batch.invoiceNumber!}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: DriveOSColors.primaryBlue,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -953,6 +772,43 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             style: const TextStyle(
               fontSize: 11,
               color: Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailMetaChip extends StatelessWidget {
+  const _DetailMetaChip({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: DriveOSColors.warmNeutral,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: DriveOSColors.borderSlate),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: const Color(0xFF64748B)),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF475569),
             ),
           ),
         ],

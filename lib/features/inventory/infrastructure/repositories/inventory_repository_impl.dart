@@ -17,6 +17,11 @@ class InventoryRepositoryImpl implements InventoryRepository {
     String? description,
     required double salePrice,
     required int minimumStock,
+    String? mpn,
+    String? unitOfMeasure,
+    String? warehouseLocation,
+    int? maximumStock,
+    String? compatibility,
   }) async {
     final dto = await _inventoryApi.createProduct(
       branchId: branchId,
@@ -26,6 +31,11 @@ class InventoryRepositoryImpl implements InventoryRepository {
       description: description,
       salePrice: salePrice,
       minimumStock: minimumStock,
+      mpn: mpn,
+      unitOfMeasure: unitOfMeasure,
+      warehouseLocation: warehouseLocation,
+      maximumStock: maximumStock,
+      compatibility: compatibility,
     );
     return dto.toDomain();
   }
@@ -214,6 +224,56 @@ class InventoryRepositoryImpl implements InventoryRepository {
     final dto = await _inventoryApi.getStockBalance(
       sparePartId: sparePartId,
       branchId: branchId,
+    );
+    return dto.toDomain();
+  }
+
+  @override
+  Future<List<Supplier>> getSuppliers({bool includeInactive = false}) async {
+    final dtos = await _inventoryApi.getSuppliers(
+      includeInactive: includeInactive,
+    );
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
+  Future<Supplier> createSupplier({
+    required String name,
+    String? taxId,
+    String? contactName,
+    String? phone,
+    String? email,
+    String? paymentTerms,
+    int? leadTimeDays,
+  }) async {
+    final dto = await _inventoryApi.createSupplier(
+      name: name,
+      taxId: taxId,
+      contactName: contactName,
+      phone: phone,
+      email: email,
+      paymentTerms: paymentTerms,
+      leadTimeDays: leadTimeDays,
+    );
+    return dto.toDomain();
+  }
+
+  @override
+  Future<GoodsReceipt> createGoodsReceipt({
+    required String branchId,
+    required String supplierId,
+    required String invoiceNumber,
+    String? receiptNumber,
+    String? notes,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final dto = await _inventoryApi.createGoodsReceipt(
+      branchId: branchId,
+      supplierId: supplierId,
+      invoiceNumber: invoiceNumber,
+      receiptNumber: receiptNumber,
+      notes: notes,
+      items: items,
     );
     return dto.toDomain();
   }

@@ -19,6 +19,11 @@ class InventoryApi {
     String? description,
     required double salePrice,
     required int minimumStock,
+    String? mpn,
+    String? unitOfMeasure,
+    String? warehouseLocation,
+    int? maximumStock,
+    String? compatibility,
   }) async {
     final response = await _apiClient.post(
       ApiConstants.inventoryProducts,
@@ -30,6 +35,11 @@ class InventoryApi {
         'description': ?description,
         'salePrice': salePrice,
         'minimumStock': minimumStock,
+        'mpn': ?mpn,
+        'unitOfMeasure': ?unitOfMeasure,
+        'warehouseLocation': ?warehouseLocation,
+        'maximumStock': ?maximumStock,
+        'compatibility': ?compatibility,
       },
     );
     return InventoryProductDto.fromJson(response as Map<String, dynamic>);
@@ -256,5 +266,65 @@ class InventoryApi {
       ApiConstants.inventoryStockBalance(sparePartId, branchId),
     );
     return StockBalanceDto.fromJson(response as Map<String, dynamic>);
+  }
+
+  /// Lists suppliers in the current tenant.
+  Future<List<SupplierDto>> getSuppliers({bool includeInactive = false}) async {
+    final response = await _apiClient.get(
+      ApiConstants.inventorySuppliers,
+      queryParameters: {'includeInactive': includeInactive.toString()},
+    );
+    final list = response as List<dynamic>;
+    return list
+        .map((item) => SupplierDto.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Creates a new supplier in the current tenant.
+  Future<SupplierDto> createSupplier({
+    required String name,
+    String? taxId,
+    String? contactName,
+    String? phone,
+    String? email,
+    String? paymentTerms,
+    int? leadTimeDays,
+  }) async {
+    final response = await _apiClient.post(
+      ApiConstants.inventorySuppliers,
+      body: {
+        'name': name,
+        'taxId': ?taxId,
+        'contactName': ?contactName,
+        'phone': ?phone,
+        'email': ?email,
+        'paymentTerms': ?paymentTerms,
+        'leadTimeDays': ?leadTimeDays,
+      },
+    );
+    return SupplierDto.fromJson(response as Map<String, dynamic>);
+  }
+
+  /// Registers a direct goods receipt generating traceable FIFO batches.
+  Future<GoodsReceiptDto> createGoodsReceipt({
+    required String branchId,
+    required String supplierId,
+    required String invoiceNumber,
+    String? receiptNumber,
+    String? notes,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final response = await _apiClient.post(
+      ApiConstants.inventoryReceipts,
+      body: {
+        'branchId': branchId,
+        'supplierId': supplierId,
+        'invoiceNumber': invoiceNumber,
+        'receiptNumber': ?receiptNumber,
+        'notes': ?notes,
+        'items': items,
+      },
+    );
+    return GoodsReceiptDto.fromJson(response as Map<String, dynamic>);
   }
 }
