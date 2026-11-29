@@ -668,6 +668,7 @@ void setupDependencies() {
         uploadBranchBanner: getIt<UploadBranchBanner>(),
         selectActiveBranch: getIt<SelectActiveBranch>(),
         sessionStorage: getIt<SessionStorage>(),
+        getMyProfileContext: getIt<GetMyProfileContext>(),
       ),
     );
   }

@@ -13,6 +13,7 @@ class BranchSelectionViewModel extends ChangeNotifier {
   final UploadBranchBanner _uploadBranchBanner;
   final SelectActiveBranch _selectActiveBranch;
   final SessionStorage _sessionStorage;
+  final GetMyProfileContext? getMyProfileContext;
 
   /// Creates a [BranchSelectionViewModel].
   BranchSelectionViewModel({
@@ -23,6 +24,7 @@ class BranchSelectionViewModel extends ChangeNotifier {
     required this._uploadBranchBanner,
     required this._selectActiveBranch,
     required this._sessionStorage,
+    this.getMyProfileContext,
   });
 
   /// Whether branches are currently being fetched or updated.
@@ -49,7 +51,19 @@ class BranchSelectionViewModel extends ChangeNotifier {
     try {
       var targetWorkshopId = workshopId ?? activeWorkshopId;
       if (targetWorkshopId == null || targetWorkshopId.isEmpty) {
-        final ownerId = _sessionStorage.userId;
+        String? resolvedOwnerId;
+        if (getMyProfileContext != null) {
+          try {
+            final profile = await getMyProfileContext!();
+            if (profile.owner != null && profile.owner!.id.isNotEmpty) {
+              resolvedOwnerId = profile.owner!.id;
+            }
+          } catch (_) {
+            // Fall back to session userId when profile context is unavailable.
+          }
+        }
+
+        final ownerId = resolvedOwnerId ?? _sessionStorage.userId;
         if (ownerId != null && ownerId.isNotEmpty) {
           final workshops = await _getWorkshopsByOwner(ownerId);
           if (workshops.isNotEmpty) {
