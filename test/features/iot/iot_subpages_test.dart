@@ -64,7 +64,7 @@ void main() {
       expect(find.text('CRITICAL'), findsOneWidget);
       expect(find.text('Random/Multiple Cylinder Misfire'), findsOneWidget);
       expect(find.text('Open Work Order'), findsOneWidget);
-      expect(find.text('View live sensors'), findsOneWidget);
+      expect(find.text('Latest Snapshot'), findsOneWidget);
     });
 
     testWidgets('LiveSensorsMonitorPage renders latest OBD2 snapshot', (

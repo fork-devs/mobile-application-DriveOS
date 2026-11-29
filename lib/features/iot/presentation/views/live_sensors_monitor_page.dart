@@ -80,8 +80,8 @@ class _LiveSensorsMonitorPageState extends State<LiveSensorsMonitorPage> {
       backgroundColor: DriveOSColors.warmNeutral,
       body: DriveOSCollapsibleHeaderBody(
         header: DriveOSPageHeader(
-          title: loc.translate('live_sensors_title'),
-          subtitle: 'Vehicle: ${widget.vehicleId}',
+          title: 'Latest Snapshot',
+          subtitle: 'Vehicle: ${widget.vehicleId} · Recorded reading',
           showBackButton: true,
         ),
         body: _isLoading
@@ -175,13 +175,23 @@ class _LiveSensorsMonitorPageState extends State<LiveSensorsMonitorPage> {
                                 ),
                               ),
                               const SizedBox(height: 16),
+                              const Text(
+                                'SNAPSHOT READINGS',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
                               GridView.count(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
                                 crossAxisCount: 2,
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                childAspectRatio: 1.08,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                childAspectRatio: 1.25,
                                 children: [
                             SensorGaugeCard(
                               sensorName: 'Engine RPM',

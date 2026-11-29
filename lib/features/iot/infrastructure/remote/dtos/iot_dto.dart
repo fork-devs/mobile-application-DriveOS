@@ -185,6 +185,9 @@ class DtcAlertDto {
   /// Timestamp.
   final DateTime? createdAt;
 
+  /// Freeze-frame sensor values when available.
+  final Map<String, double> sensorValues;
+
   /// Creates a [DtcAlertDto].
   const DtcAlertDto({
     required this.id,
@@ -194,6 +197,7 @@ class DtcAlertDto {
     this.title,
     required this.description,
     this.createdAt,
+    this.sensorValues = const {},
   });
 
   /// Deserializes [json] supporting both `diagnostics` and `dtc-alerts`
@@ -209,6 +213,16 @@ class DtcAlertDto {
 
     if (id != null && vehicleId != null && code != null) {
       final rawTime = json['created_at'] ?? json['timestamp'];
+      final rawSensors = json['sensor_values'];
+      final parsedSensors = <String, double>{};
+      if (rawSensors is Map) {
+        for (final entry in rawSensors.entries) {
+          final v = entry.value;
+          if (v is num) {
+            parsedSensors[entry.key.toString()] = v.toDouble();
+          }
+        }
+      }
       return DtcAlertDto(
         id: id,
         vehicleId: vehicleId,
@@ -217,6 +231,7 @@ class DtcAlertDto {
         title: json['title']?.toString(),
         description: json['description']?.toString() ?? '',
         createdAt: rawTime != null ? DateTime.tryParse(rawTime.toString()) : null,
+        sensorValues: parsedSensors,
       );
     }
     throw const FormatException('Invalid or incomplete DtcAlert JSON.');
@@ -231,6 +246,7 @@ class DtcAlertDto {
         title: title,
         description: description,
         createdAt: createdAt,
+        sensorValues: sensorValues,
       );
 }
 

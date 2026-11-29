@@ -204,9 +204,9 @@ class DtcAlertCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     OutlinedButton.icon(
-                      onPressed: onViewSensors,
+                      onPressed: onTap,
                       icon: const Icon(Icons.analytics_outlined, size: 14),
-                      label: Text(loc.translate('view_live_sensors')),
+                      label: const Text('Freeze Frame'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: DriveOSColors.graphiteText,
                         side: const BorderSide(
