@@ -295,6 +295,18 @@ class ApiConstants {
   static const String inventoryStockReserve = '/api/v1/inventory/stock/reserve';
   static const String inventoryStockCommit = '/api/v1/inventory/stock/commit';
   static const String inventoryStockRelease = '/api/v1/inventory/stock/release';
+  static const String inventorySuppliers = '/api/v1/inventory/suppliers';
+  static const String inventoryPurchaseOrders =
+      '/api/v1/inventory/purchase-orders';
+  static const String inventoryReceipts = '/api/v1/inventory/receipts';
+
+  /// Returns the inventory supplier endpoint for [supplierId].
+  static String inventorySupplierById(String supplierId) =>
+      '/api/v1/inventory/suppliers/$supplierId';
+
+  /// Returns the inventory receipt endpoint for [receiptId].
+  static String inventoryReceiptById(String receiptId) =>
+      '/api/v1/inventory/receipts/$receiptId';
 
   /// Returns the inventory product endpoint for [productId].
   static String inventoryProductById(String productId) =>

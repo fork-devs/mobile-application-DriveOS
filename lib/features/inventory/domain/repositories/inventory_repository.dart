@@ -1,5 +1,6 @@
 import 'package:mobile_application_driveos/features/inventory/domain/model/entities/product.dart';
 import 'package:mobile_application_driveos/features/inventory/domain/model/entities/spare_part_and_stock.dart';
+import 'package:mobile_application_driveos/features/inventory/domain/model/entities/supplier_and_receipt.dart';
 
 /// Output port defining product catalog, batch, spare part, and stock
 /// operations.
@@ -14,6 +15,11 @@ abstract interface class InventoryRepository {
     String? description,
     required double salePrice,
     required int minimumStock,
+    String? mpn,
+    String? unitOfMeasure,
+    String? warehouseLocation,
+    int? maximumStock,
+    String? compatibility,
   });
 
   /// Lists products for [branchId], optionally filtered by [category] or
@@ -112,5 +118,29 @@ abstract interface class InventoryRepository {
   Future<StockBalance> getStockBalance({
     required String sparePartId,
     required String branchId,
+  });
+
+  /// Lists suppliers in the current tenant.
+  Future<List<Supplier>> getSuppliers({bool includeInactive = false});
+
+  /// Registers a new supplier in the current tenant.
+  Future<Supplier> createSupplier({
+    required String name,
+    String? taxId,
+    String? contactName,
+    String? phone,
+    String? email,
+    String? paymentTerms,
+    int? leadTimeDays,
+  });
+
+  /// Registers a direct goods receipt generating traceable FIFO batches.
+  Future<GoodsReceipt> createGoodsReceipt({
+    required String branchId,
+    required String supplierId,
+    required String invoiceNumber,
+    String? receiptNumber,
+    String? notes,
+    required List<Map<String, dynamic>> items,
   });
 }

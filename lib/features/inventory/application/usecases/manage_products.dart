@@ -16,6 +16,11 @@ class ManageInventoryProducts {
     String? description,
     required double salePrice,
     required int minimumStock,
+    String? mpn,
+    String? unitOfMeasure,
+    String? warehouseLocation,
+    int? maximumStock,
+    String? compatibility,
   }) {
     return _repository.createProduct(
       branchId: branchId,
@@ -25,6 +30,11 @@ class ManageInventoryProducts {
       description: description?.trim(),
       salePrice: salePrice,
       minimumStock: minimumStock,
+      mpn: mpn?.trim(),
+      unitOfMeasure: unitOfMeasure?.trim(),
+      warehouseLocation: warehouseLocation?.trim(),
+      maximumStock: maximumStock,
+      compatibility: compatibility?.trim(),
     );
   }
 
@@ -95,4 +105,61 @@ class ManageInventoryProducts {
 
   /// Deletes [productId].
   Future<void> delete(String productId) => _repository.deleteProduct(productId);
+
+  /// Lists active suppliers in the current tenant.
+  Future<List<Supplier>> listSuppliers({bool includeInactive = false}) =>
+      _repository.getSuppliers(includeInactive: includeInactive);
+
+  /// Creates a new supplier in the current tenant.
+  Future<Supplier> createSupplier({
+    required String name,
+    String? taxId,
+    String? contactName,
+    String? phone,
+    String? email,
+    String? paymentTerms,
+    int? leadTimeDays,
+  }) {
+    return _repository.createSupplier(
+      name: name.trim(),
+      taxId: taxId?.trim(),
+      contactName: contactName?.trim(),
+      phone: phone?.trim(),
+      email: email?.trim(),
+      paymentTerms: paymentTerms?.trim(),
+      leadTimeDays: leadTimeDays,
+    );
+  }
+
+  /// Registers a direct goods receipt generating traceable FIFO batches.
+  Future<GoodsReceipt> createDirectReceipt({
+    required String branchId,
+    required String supplierId,
+    required String invoiceNumber,
+    String? receiptNumber,
+    String? notes,
+    required String productId,
+    required String batchNumber,
+    required int quantity,
+    required double purchasePrice,
+    DateTime? expirationDate,
+  }) {
+    return _repository.createGoodsReceipt(
+      branchId: branchId,
+      supplierId: supplierId,
+      invoiceNumber: invoiceNumber.trim(),
+      receiptNumber: receiptNumber?.trim(),
+      notes: notes?.trim(),
+      items: [
+        {
+          'productId': productId,
+          'batchNumber': batchNumber.trim().toUpperCase(),
+          'quantity': quantity,
+          'purchasePrice': purchasePrice,
+          if (expirationDate != null)
+            'expirationDate': expirationDate.toUtc().toIso8601String(),
+        },
+      ],
+    );
+  }
 }
