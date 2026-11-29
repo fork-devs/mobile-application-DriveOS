@@ -6,6 +6,7 @@ import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
@@ -309,37 +310,27 @@ class _DashboardPageState extends State<DashboardPage> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              IconButton(
+                              DriveOSLiquidIconButton(
                                 tooltip: loc.translate(
                                   'customer_directory_title',
                                 ),
-                                icon: const Icon(
-                                  Icons.people_outline_rounded,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: Colors.white.withAlpha(24),
-                                ),
+                                icon: Icons.people_outline_rounded,
+                                onDarkBackground: true,
+                                size: 40,
                                 onPressed: () =>
                                     context.push('/customer-directory'),
                               ),
                               if (isOwnerAdmin) ...[
-                                const SizedBox(width: 6),
-                                IconButton(
+                                const SizedBox(width: 8),
+                                DriveOSLiquidIconButton(
                                   tooltip: loc.translate('billing_title'),
-                                  icon: const Icon(
-                                    Icons.receipt_long_outlined,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white.withAlpha(24),
-                                  ),
+                                  icon: Icons.receipt_long_outlined,
+                                  onDarkBackground: true,
+                                  size: 40,
                                   onPressed: () => context.push('/billing'),
                                 ),
                               ],
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 8),
                               DriveOSProfileAvatarButton(
                                 tooltip: loc.translate('profile_title'),
                               ),
