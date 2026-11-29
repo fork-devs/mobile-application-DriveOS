@@ -138,16 +138,69 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       ),
                       const SizedBox(height: 14),
                       InkWell(
-                        onTap: () async {
-                          final picked = await picker.pickImage(
-                            source: ImageSource.gallery,
-                            maxWidth: 1400,
-                            maxHeight: 1400,
-                            imageQuality: 85,
+                        onTap: () {
+                          showModalBottomSheet<void>(
+                            context: context,
+                            backgroundColor: Colors.white,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(20),
+                              ),
+                            ),
+                            builder: (sourceCtx) => SafeArea(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ListTile(
+                                      leading: const Icon(
+                                        Icons.photo_library_outlined,
+                                        color: DriveOSColors.primaryBlue,
+                                      ),
+                                      title: const Text('Choose from gallery'),
+                                      onTap: () async {
+                                        Navigator.of(sourceCtx).pop();
+                                        final picked = await picker.pickImage(
+                                          source: ImageSource.gallery,
+                                          maxWidth: 1400,
+                                          maxHeight: 1400,
+                                          imageQuality: 85,
+                                        );
+                                        if (picked != null) {
+                                          setModalState(
+                                            () => pickedImagePath = picked.path,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                    ListTile(
+                                      leading: const Icon(
+                                        Icons.photo_camera_outlined,
+                                        color: DriveOSColors.primaryBlue,
+                                      ),
+                                      title: const Text('Take a photo'),
+                                      onTap: () async {
+                                        Navigator.of(sourceCtx).pop();
+                                        final picked = await picker.pickImage(
+                                          source: ImageSource.camera,
+                                          maxWidth: 1400,
+                                          maxHeight: 1400,
+                                          imageQuality: 85,
+                                        );
+                                        if (picked != null) {
+                                          setModalState(
+                                            () => pickedImagePath = picked.path,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           );
-                          if (picked != null) {
-                            setModalState(() => pickedImagePath = picked.path);
-                          }
                         },
                         borderRadius: BorderRadius.circular(14),
                         child: Container(
