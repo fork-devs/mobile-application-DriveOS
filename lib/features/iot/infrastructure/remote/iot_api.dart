@@ -10,6 +10,27 @@ class IotApi {
   /// Creates an [IotApi] backed by [_apiClient].
   const IotApi(this._apiClient);
 
+  List<dynamic> _extractList(dynamic response) {
+    if (response == null) return const [];
+    if (response is List<dynamic>) return response;
+    if (response is Map<String, dynamic>) {
+      for (final key in const [
+        'content',
+        'items',
+        'data',
+        'results',
+        'alerts',
+        'snapshots',
+        'devices',
+        'registrations',
+      ]) {
+        final value = response[key];
+        if (value is List<dynamic>) return value;
+      }
+    }
+    return const [];
+  }
+
   /// Registers a new OBD2 dongle for [branchId].
   Future<Obd2DeviceDto> createDevice({
     required String branchId,
@@ -37,7 +58,7 @@ class IotApi {
         'status': ?status,
       },
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map((item) => Obd2DeviceDto.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -97,7 +118,7 @@ class IotApi {
         'status': ?status,
       },
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map(
           (item) => Obd2DeviceRegistrationDto.fromJson(
@@ -139,7 +160,7 @@ class IotApi {
       ApiConstants.vehicleTelemetrySnapshots(vehicleId),
       queryParameters: {'page': page.toString(), 'size': size.toString()},
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map(
           (item) => TelemetrySnapshotDto.fromJson(item as Map<String, dynamic>),
@@ -162,9 +183,14 @@ class IotApi {
         'severity': ?severity,
       },
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
-        .map((item) => DtcAlertDto.fromJson(item as Map<String, dynamic>))
+        .map(
+          (item) => DtcAlertDto.fromJson(
+            item as Map<String, dynamic>,
+            fallbackVehicleId: vehicleId,
+          ),
+        )
         .toList();
   }
 
@@ -186,7 +212,7 @@ class IotApi {
       ApiConstants.deviceTelemetrySnapshots(deviceId),
       queryParameters: {'page': page.toString(), 'size': size.toString()},
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map(
           (item) => TelemetrySnapshotDto.fromJson(item as Map<String, dynamic>),
@@ -204,7 +230,7 @@ class IotApi {
       ApiConstants.registrationTelemetrySnapshots(registrationId),
       queryParameters: {'page': page.toString(), 'size': size.toString()},
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map(
           (item) => TelemetrySnapshotDto.fromJson(item as Map<String, dynamic>),
@@ -222,7 +248,7 @@ class IotApi {
       ApiConstants.registrationDtcAlerts(registrationId),
       queryParameters: {'page': page.toString(), 'size': size.toString()},
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map((item) => DtcAlertDto.fromJson(item as Map<String, dynamic>))
         .toList();
