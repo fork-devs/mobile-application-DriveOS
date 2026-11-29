@@ -189,40 +189,68 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
                 key: ValueKey('orders_skeleton'),
               )
             : orders.isEmpty
-                ? ListView(
+                ? LayoutBuilder(
                     key: const ValueKey('orders_empty'),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 116),
-                    children: [
-                      const SizedBox(height: 56),
-                      const Center(
-                        child: DriveOSEmptyStateIcon(
-                          icon: Icons.build_outlined,
-                          color: DriveOSColors.primaryBlue,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        loc.translate('no_work_orders'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: DriveOSColors.graphiteText,
-                        ),
-                      ),
-                      if (_canCreateWorkOrder) ...[
-                        const SizedBox(height: 20),
-                        Center(
-                          child: DriveOSPrimaryPillButton(
-                            key: const Key('fab_new_work_order'),
-                            label: loc.translate('new_work_order'),
-                            icon: Icons.add_rounded,
-                            onPressed: _openCreateWorkOrder,
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                24,
+                                24,
+                                24,
+                                116,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const DriveOSEmptyStateIcon(),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    loc.translate('no_work_orders'),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: DriveOSColors.graphiteText,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    _canCreateWorkOrder
+                                        ? loc.translate(
+                                            'no_work_orders_admin_subtitle',
+                                          )
+                                        : loc.translate(
+                                            'no_work_orders_staff_subtitle',
+                                          ),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  if (_canCreateWorkOrder) ...[
+                                    const SizedBox(height: 20),
+                                    DriveOSPrimaryPillButton(
+                                      key: const Key('fab_new_work_order'),
+                                      label: loc.translate('new_work_order'),
+                                      icon: Icons.add_rounded,
+                                      onPressed: _openCreateWorkOrder,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ],
-                    ],
+                      );
+                    },
                   )
                 : ListView.separated(
                     key: const ValueKey('orders_list'),

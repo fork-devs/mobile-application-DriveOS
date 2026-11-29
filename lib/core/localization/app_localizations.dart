@@ -287,6 +287,8 @@ class AppLocalizations {
       'view_all': 'View all',
       'no_active_orders_branch': 'No active orders in this branch',
       'general_inspection': 'General inspection',
+      'no_work_orders_admin_subtitle': 'Register a new work order to get started.',
+      'no_work_orders_staff_subtitle': 'No work orders available in this branch.',
       'current_stock_label': 'Current stock',
       'dtc_detail_title': 'DTC Fault Detail',
       'open_work_order': 'Open Work Order',
@@ -536,6 +538,9 @@ class AppLocalizations {
       'view_all': 'Ver todas',
       'no_active_orders_branch': 'No hay órdenes activas en esta sede',
       'general_inspection': 'Inspección general',
+      'no_work_orders_admin_subtitle': 'Registra una nueva orden para comenzar.',
+      'no_work_orders_staff_subtitle':
+          'No hay órdenes de trabajo disponibles en esta sede.',
       'current_stock_label': 'Stock actual',
       'dtc_detail_title': 'Detalle de Falla DTC',
       'open_work_order': 'Abrir Orden de Trabajo',
