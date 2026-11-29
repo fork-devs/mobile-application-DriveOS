@@ -16,6 +16,7 @@ import 'package:mobile_application_driveos/features/core/presentation/widgets/dr
 import 'package:mobile_application_driveos/features/inventory/domain/inventory_domain.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/controllers/inventory_view_model.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/views/product_detail_page.dart';
+import 'package:mobile_application_driveos/features/inventory/presentation/widgets/product_thumbnail.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/widgets/stock_indicator_chip.dart';
 
 /// Workshop branch inventory catalog page with search, category filter sheet,
@@ -663,28 +664,46 @@ class _ProductCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  product.name,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: DriveOSColors.graphiteText,
-                  ),
-                ),
-                if (product.description != null &&
-                    product.description!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    product.description!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ProductThumbnail(
+                      imageUrl: product.imageUrl,
+                      size: 48,
+                      borderRadius: 12,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            product.name,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: DriveOSColors.graphiteText,
+                            ),
+                          ),
+                          if (product.description != null &&
+                              product.description!.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              product.description!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),

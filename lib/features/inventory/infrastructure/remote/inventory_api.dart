@@ -113,7 +113,7 @@ class InventoryApi {
     required String productId,
     required String filePath,
   }) async {
-    final response = await _apiClient.multipartPost(
+    final response = await _apiClient.multipartPut(
       ApiConstants.inventoryProductImage(productId),
       filePath: filePath,
     );
