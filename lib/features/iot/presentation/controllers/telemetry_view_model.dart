@@ -48,6 +48,9 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
 
+  /// Active branch display name from [SessionStorage].
+  String get activeBranchName => _sessionStorage.activeBranchName ?? '';
+
   /// Returns [dtcAlerts] filtered by [severity] group (`null`, `CRITICAL`,
   /// or `WARNING`).
   List<DtcAlert> alertsForSeverity(String? severity) {

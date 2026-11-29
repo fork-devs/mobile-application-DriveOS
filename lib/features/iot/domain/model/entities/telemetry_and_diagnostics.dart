@@ -44,6 +44,9 @@ class DtcAlert {
   /// Timestamp when the alert was recorded.
   final DateTime? createdAt;
 
+  /// Freeze-frame sensor readings captured when the alert was triggered.
+  final Map<String, double> sensorValues;
+
   /// Creates a [DtcAlert].
   const DtcAlert({
     required this.id,
@@ -53,6 +56,7 @@ class DtcAlert {
     this.title,
     required this.description,
     this.createdAt,
+    this.sensorValues = const {},
   });
 }
 
