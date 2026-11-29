@@ -4,11 +4,12 @@ class ApiConstants {
 
   /// Configurable API Gateway base URL.
   ///
-  /// Defaults to Android emulator host `http://10.0.2.2:8080` and can be
+  /// Defaults to the hosted Azure Container Apps API Gateway and can be
   /// overridden at build time with `--dart-define=API_BASE_URL=...`.
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8080',
+    defaultValue:
+        'https://erp-api-gateway.thankfuldune-3cb85e4d.centralus.azurecontainerapps.io',
   );
 
   /// Default timeout duration for HTTP requests.
