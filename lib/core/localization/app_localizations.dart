@@ -292,6 +292,7 @@ class AppLocalizations {
       'bay_management_prefix': 'Bay Management',
       'no_appointments_subtitle':
           'Select another day or schedule a new appointment to get started.',
+      'scheduled_service_fallback': 'Scheduled service appointment',
       'current_stock_label': 'Current stock',
       'dtc_detail_title': 'DTC Fault Detail',
       'open_work_order': 'Open Work Order',
@@ -547,6 +548,7 @@ class AppLocalizations {
       'bay_management_prefix': 'Gestión de Bahías',
       'no_appointments_subtitle':
           'Selecciona otro día o agenda una nueva cita para comenzar.',
+      'scheduled_service_fallback': 'Cita de servicio programada',
       'current_stock_label': 'Stock actual',
       'dtc_detail_title': 'Detalle de Falla DTC',
       'open_work_order': 'Abrir Orden de Trabajo',

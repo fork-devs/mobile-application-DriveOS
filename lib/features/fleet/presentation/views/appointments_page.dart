@@ -499,6 +499,13 @@ class _AppointmentCard extends StatelessWidget {
     };
   }
 
+  static String _shortRef(String id) {
+    final cleaned = id.replaceAll('-', '').trim();
+    if (cleaned.isEmpty) return '------';
+    final len = cleaned.length < 6 ? cleaned.length : 6;
+    return '#${cleaned.substring(0, len).toUpperCase()}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -507,6 +514,8 @@ class _AppointmentCard extends StatelessWidget {
     final timeRange =
         '${DateFormat('MMM d, HH:mm').format(appointment.scheduledStart)} - '
         '${DateFormat('HH:mm').format(appointment.scheduledEnd)}';
+    final hasNotes =
+        appointment.notes != null && appointment.notes!.trim().isNotEmpty;
 
     return Container(
       key: Key('appointment_card_${appointment.id}'),
@@ -595,6 +604,19 @@ class _AppointmentCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  hasNotes
+                      ? appointment.notes!.trim()
+                      : loc.translate('scheduled_service_fallback'),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: hasNotes
+                        ? DriveOSColors.graphiteText
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     const Icon(
@@ -603,81 +625,78 @@ class _AppointmentCard extends StatelessWidget {
                       color: Color(0xFF64748B),
                     ),
                     const SizedBox(width: 6),
-                    Expanded(
+                    Text(
+                      'Vehicle ${_shortRef(appointment.vehicleId)}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: DriveOSColors.borderSlate),
+                      ),
                       child: Text(
-                        appointment.vehicleId,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        _shortRef(appointment.id),
                         style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: DriveOSColors.graphiteText,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: Color(0xFF475569),
                         ),
                       ),
                     ),
                   ],
                 ),
-                if (appointment.notes != null &&
-                    appointment.notes!.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    appointment.notes!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF475569),
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
               if (status != 'COMPLETED' && status != 'CANCELLED')
-                OutlinedButton.icon(
+                TextButton.icon(
                   onPressed: onCancel,
                   icon: const Icon(Icons.close_rounded, size: 14),
                   label: Text(loc.translate('cancel_appointment')),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: DriveOSColors.severityCrimson,
-                    side: const BorderSide(
-                      color: DriveOSColors.severityCrimson,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF64748B),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
                     ),
                     minimumSize: Size.zero,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
                     textStyle: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
+              const Spacer(),
               if (status == 'SCHEDULED' || status == 'PENDING')
                 FilledButton.icon(
                   onPressed: onConfirm,
                   icon: const Icon(Icons.check_rounded, size: 14),
                   label: Text(loc.translate('confirm_appointment')),
                   style: FilledButton.styleFrom(
-                    backgroundColor: DriveOSColors.preventiveGreen,
+                    backgroundColor: DriveOSColors.primaryBlue,
                     foregroundColor: Colors.white,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
                     ),
                     minimumSize: Size.zero,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 7,
+                      horizontal: 14,
+                      vertical: 8,
                     ),
                     textStyle: const TextStyle(
                       fontSize: 12,
@@ -685,47 +704,37 @@ class _AppointmentCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (status == 'CONFIRMED')
-                OutlinedButton.icon(
+              if (status == 'CONFIRMED') ...[
+                DriveOSLiquidButton(
                   onPressed: onCheckIn,
-                  icon: const Icon(Icons.login_rounded, size: 14),
-                  label: Text(loc.translate('checkin_appointment')),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: DriveOSColors.secondaryTeal,
-                    side: const BorderSide(color: DriveOSColors.secondaryTeal),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    minimumSize: Size.zero,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  icon: Icons.login_rounded,
+                  label: loc.translate('checkin_appointment'),
+                  height: 34,
+                  borderRadius: 18,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                 ),
+                const SizedBox(width: 8),
+              ],
               if (status == 'CHECKED_IN' || status == 'CONFIRMED')
-                OutlinedButton.icon(
+                FilledButton.icon(
                   onPressed: onComplete,
                   icon: const Icon(Icons.done_all_rounded, size: 14),
                   label: Text(loc.translate('complete_appointment')),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: DriveOSColors.primaryBlue,
-                    side: const BorderSide(color: DriveOSColors.primaryBlue),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F172A),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
                     ),
                     minimumSize: Size.zero,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
+                      horizontal: 14,
+                      vertical: 8,
                     ),
                     textStyle: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
