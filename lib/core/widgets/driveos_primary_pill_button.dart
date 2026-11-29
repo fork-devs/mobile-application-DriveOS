@@ -30,28 +30,28 @@ class DriveOSPrimaryPillButton extends StatelessWidget {
         gradient: enabled
             ? const LinearGradient(
                 colors: [
+                  Color(0xFF0F172A),
                   DriveOSColors.primaryBlue,
-                  DriveOSColors.accentSkyBlue,
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               )
             : null,
         color: enabled ? null : DriveOSColors.borderSlate,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: enabled
             ? [
                 BoxShadow(
-                  color: DriveOSColors.primaryBlue.withValues(alpha: 0.25),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+                  color: DriveOSColors.primaryBlue.withAlpha(75),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
               ]
             : null,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(24),
         child: InkWell(
           onTap: enabled
               ? () {
@@ -59,7 +59,7 @@ class DriveOSPrimaryPillButton extends StatelessWidget {
                   onPressed?.call();
                 }
               : null,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(24),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
             child: Row(
