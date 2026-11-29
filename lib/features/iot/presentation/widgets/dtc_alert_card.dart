@@ -10,6 +10,9 @@ class DtcAlertCard extends StatelessWidget {
   /// The DTC fault alert to display.
   final DtcAlert alert;
 
+  /// Optional human-readable vehicle label (`plate · brand model`).
+  final String? vehicleLabel;
+
   /// Callback invoked when tapping the card or the freeze-frame/sensors button.
   final VoidCallback onTap;
 
@@ -23,6 +26,7 @@ class DtcAlertCard extends StatelessWidget {
   const DtcAlertCard({
     super.key,
     required this.alert,
+    this.vehicleLabel,
     required this.onTap,
     required this.onViewSensors,
     required this.onOpenWorkOrder,
@@ -187,7 +191,7 @@ class DtcAlertCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Vehicle: ${alert.vehicleId}',
+                          vehicleLabel ?? 'Vehicle: ${alert.vehicleId}',
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 11.5,

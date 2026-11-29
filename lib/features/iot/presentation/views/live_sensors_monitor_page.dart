@@ -16,6 +16,9 @@ class LiveSensorsMonitorPage extends StatefulWidget {
   /// Vehicle identifier whose snapshots are monitored.
   final String vehicleId;
 
+  /// Optional human-readable vehicle label (`plate · brand model`).
+  final String? vehicleLabel;
+
   /// Optional injected [ManageTelemetryAndDiagnostics] use case for testing.
   final ManageTelemetryAndDiagnostics? manageTelemetry;
 
@@ -23,6 +26,7 @@ class LiveSensorsMonitorPage extends StatefulWidget {
   const LiveSensorsMonitorPage({
     super.key,
     required this.vehicleId,
+    this.vehicleLabel,
     this.manageTelemetry,
   });
 
@@ -81,7 +85,8 @@ class _LiveSensorsMonitorPageState extends State<LiveSensorsMonitorPage> {
       body: DriveOSCollapsibleHeaderBody(
         header: DriveOSPageHeader(
           title: 'Latest Snapshot',
-          subtitle: 'Vehicle: ${widget.vehicleId} · Recorded reading',
+          subtitle:
+              '${widget.vehicleLabel ?? 'Vehicle: ${widget.vehicleId}'} · Recorded reading',
           showBackButton: true,
         ),
         body: _isLoading

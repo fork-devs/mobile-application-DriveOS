@@ -91,7 +91,10 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => LiveSensorsMonitorPage(vehicleId: targetVehicleId),
+        builder: (_) => LiveSensorsMonitorPage(
+          vehicleId: targetVehicleId,
+          vehicleLabel: _viewModel.vehicleLabel(targetVehicleId),
+        ),
       ),
     );
   }
@@ -113,9 +116,12 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
     final availableDevices = _viewModel.devices
         .where((d) => d.status.toUpperCase() == 'AVAILABLE')
         .toList();
+    final fleetVehicles = _viewModel.fleetVehicles;
     var linkMode = false;
     var selectedDeviceId =
         availableDevices.isNotEmpty ? availableDevices.first.id : null;
+    var selectedVehicleId =
+        fleetVehicles.isNotEmpty ? fleetVehicles.first.id : null;
     var isSaving = false;
 
     await showModalBottomSheet<void>(
@@ -233,15 +239,39 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                         },
                       ),
                       const SizedBox(height: 12),
-                      TextFormField(
-                        controller: vehicleIdController,
-                        decoration: authInputDecoration(
-                          hintText: 'Vehicle UUID',
-                          prefixIcon: Icons.directions_car_outlined,
-                        ).copyWith(labelText: 'Vehicle ID'),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
-                      ),
+                      if (fleetVehicles.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedVehicleId,
+                          isExpanded: true,
+                          decoration: authInputDecoration(
+                            hintText: 'Select vehicle',
+                            prefixIcon: Icons.directions_car_outlined,
+                          ).copyWith(labelText: 'Vehicle'),
+                          items: fleetVehicles
+                              .map(
+                                (v) => DropdownMenuItem(
+                                  value: v.id,
+                                  child: Text(
+                                    '${v.plate} · ${v.brand} ${v.model}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            setModalState(() => selectedVehicleId = value);
+                          },
+                        )
+                      else
+                        TextFormField(
+                          controller: vehicleIdController,
+                          decoration: authInputDecoration(
+                            hintText: 'Vehicle UUID',
+                            prefixIcon: Icons.directions_car_outlined,
+                          ).copyWith(labelText: 'Vehicle ID'),
+                          validator: (v) =>
+                              v == null || v.trim().isEmpty ? 'Required' : null,
+                        ),
                     ],
                     const SizedBox(height: 18),
                     if (isSaving)
@@ -264,10 +294,13 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                           if (!formKey.currentState!.validate()) return;
                           setModalState(() => isSaving = true);
                           () async {
+                            final resolvedVehicleId = fleetVehicles.isNotEmpty
+                                ? (selectedVehicleId ?? '')
+                                : vehicleIdController.text.trim();
                             final ok = linkMode && selectedDeviceId != null
                                 ? await _viewModel.linkDeviceToVehicle(
                                     obd2DeviceId: selectedDeviceId!,
-                                    vehicleId: vehicleIdController.text.trim(),
+                                    vehicleId: resolvedVehicleId,
                                   )
                                 : await _viewModel.registerDevice(
                                     macController.text,
@@ -464,12 +497,17 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                     itemCount: tabAlerts.length,
                     itemBuilder: (context, index) {
                       final alert = tabAlerts[index];
+                      final vLabel = vm.vehicleLabel(alert.vehicleId);
                       return DtcAlertCard(
                         alert: alert,
+                        vehicleLabel: vLabel,
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => DtcDetailPage(alert: alert),
+                              builder: (_) => DtcDetailPage(
+                                alert: alert,
+                                vehicleLabel: vLabel,
+                              ),
                             ),
                           );
                         },
