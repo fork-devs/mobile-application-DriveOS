@@ -129,14 +129,60 @@ class _LiveSensorsMonitorPageState extends State<LiveSensorsMonitorPage> {
                       )
                     : DriveOSPullToRefresh(
                         onRefresh: _loadLatest,
-                        child: GridView.count(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          childAspectRatio: 1.08,
+                        child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(16),
-                          children: [
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: DriveOSColors.borderSlate,
+                                  ),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.history_toggle_off_rounded,
+                                      size: 16,
+                                      color: DriveOSColors.primaryBlue,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Latest OBD2 Snapshot',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: DriveOSColors.graphiteText,
+                                      ),
+                                    ),
+                                    Spacer(),
+                                    Text(
+                                      'Pull to refresh',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              GridView.count(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                childAspectRatio: 1.08,
+                                children: [
                             SensorGaugeCard(
                               sensorName: 'Engine RPM',
                               formattedValue: '${snapshot.rpm} RPM',
@@ -205,6 +251,9 @@ class _LiveSensorsMonitorPageState extends State<LiveSensorsMonitorPage> {
                                 isWarning: snapshot.batteryVoltage! < 12.0,
                               ),
                           ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
       ),

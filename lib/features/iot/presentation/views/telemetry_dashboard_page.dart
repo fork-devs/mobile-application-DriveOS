@@ -4,17 +4,24 @@ import 'package:mobile_application_driveos/core/localization/app_localizations.d
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_kanban_tab_bar.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
 import 'package:mobile_application_driveos/features/iot/presentation/controllers/telemetry_view_model.dart';
 import 'package:mobile_application_driveos/features/iot/presentation/views/dtc_detail_page.dart';
+import 'package:mobile_application_driveos/features/iot/presentation/views/live_sensors_monitor_page.dart';
+import 'package:mobile_application_driveos/features/iot/presentation/widgets/dtc_alert_card.dart';
+import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_orders_view_model.dart';
+import 'package:mobile_application_driveos/features/operations/presentation/views/create_work_order_page.dart';
 
 /// Workshop IoT & OBD2 telemetry dashboard showing registered devices, active
-/// vehicle links, and severity-filtered DTC alerts.
+/// vehicle links, live snapshot access, and severity-filtered DTC alerts.
 class TelemetryDashboardPage extends StatefulWidget {
   /// Optional injected [TelemetryViewModel] for testing.
   final TelemetryViewModel? viewModel;
@@ -67,44 +74,223 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
     super.dispose();
   }
 
-  Future<void> _showRegisterDeviceDialog() async {
-    final macController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context).translate('register_obd2')),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: macController,
-            decoration: const InputDecoration(
-              labelText: 'MAC Address',
-              hintText: 'AA:BB:CC:11:22:33',
-            ),
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? 'Required' : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(AppLocalizations.of(context).translate('cancel')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final ok = await _viewModel.registerDevice(macController.text);
-              if (ok && dialogContext.mounted) {
-                Navigator.of(dialogContext).pop();
-              }
-            },
-            child: Text(AppLocalizations.of(context).translate('save')),
-          ),
-        ],
+  void _openLiveSensors([String? vehicleId]) {
+    final targetVehicleId = vehicleId ??
+        (_viewModel.registrations.isNotEmpty
+            ? _viewModel.registrations.first.vehicleId
+            : _viewModel.dtcAlerts.isNotEmpty
+                ? _viewModel.dtcAlerts.first.vehicleId
+                : '');
+    if (targetVehicleId.isEmpty) {
+      DriveOSToast.show(
+        context,
+        AppLocalizations.of(context).translate('no_sensor_data'),
+        type: DriveOSToastType.warning,
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveSensorsMonitorPage(vehicleId: targetVehicleId),
       ),
     );
+  }
+
+  void _openWorkOrderFromDtc(DtcAlert alert) {
+    if (!getIt.isRegistered<WorkOrdersViewModel>()) return;
+    final vm = getIt<WorkOrdersViewModel>();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CreateWorkOrderPage(viewModel: vm),
+      ),
+    );
+  }
+
+  Future<void> _showRegisterDeviceSheet() async {
+    final macController = TextEditingController();
+    final vehicleIdController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final availableDevices = _viewModel.devices
+        .where((d) => d.status.toUpperCase() == 'AVAILABLE')
+        .toList();
+    var linkMode = false;
+    var selectedDeviceId =
+        availableDevices.isNotEmpty ? availableDevices.first.id : null;
+    var isSaving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          final loc = AppLocalizations.of(context);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                loc.translate('register_obd2'),
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: DriveOSColors.graphiteText,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                linkMode
+                                    ? 'Link available dongle to vehicle'
+                                    : 'Add OBD2 hardware to active branch',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: DriveOSColors.primaryBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                    if (availableDevices.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment<bool>(
+                            value: false,
+                            icon: Icon(Icons.bluetooth_rounded, size: 16),
+                            label: Text('New Dongle'),
+                          ),
+                          ButtonSegment<bool>(
+                            value: true,
+                            icon: Icon(Icons.link_rounded, size: 16),
+                            label: Text('Link Vehicle'),
+                          ),
+                        ],
+                        selected: {linkMode},
+                        onSelectionChanged: (selection) {
+                          setModalState(() => linkMode = selection.first);
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    if (!linkMode)
+                      TextFormField(
+                        controller: macController,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: authInputDecoration(
+                          hintText: 'AA:BB:CC:11:22:33',
+                          prefixIcon: Icons.bluetooth_searching_rounded,
+                        ).copyWith(labelText: 'MAC Address'),
+                        validator: (v) =>
+                            v == null || v.trim().isEmpty ? 'Required' : null,
+                      )
+                    else ...[
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedDeviceId,
+                        isExpanded: true,
+                        decoration: authInputDecoration(
+                          hintText: 'Select OBD2 dongle',
+                          prefixIcon: Icons.memory_rounded,
+                        ).copyWith(labelText: 'OBD2 Device'),
+                        items: availableDevices
+                            .map(
+                              (d) => DropdownMenuItem(
+                                value: d.id,
+                                child: Text(
+                                  d.macAddress,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          setModalState(() => selectedDeviceId = value);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: vehicleIdController,
+                        decoration: authInputDecoration(
+                          hintText: 'Vehicle UUID',
+                          prefixIcon: Icons.directions_car_outlined,
+                        ).copyWith(labelText: 'Vehicle ID'),
+                        validator: (v) =>
+                            v == null || v.trim().isEmpty ? 'Required' : null,
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    if (isSaving)
+                      SizedBox(
+                        height: 48,
+                        child: Center(
+                          child: DriveOSInlineProgress(
+                            label: loc.translate('save'),
+                          ),
+                        ),
+                      )
+                    else
+                      DriveOSLiquidButton(
+                        label: loc.translate('save'),
+                        expand: true,
+                        height: 48,
+                        borderRadius: 14,
+                        onPressed: () {
+                          if (isSaving) return;
+                          if (!formKey.currentState!.validate()) return;
+                          setModalState(() => isSaving = true);
+                          () async {
+                            final ok = linkMode && selectedDeviceId != null
+                                ? await _viewModel.linkDeviceToVehicle(
+                                    obd2DeviceId: selectedDeviceId!,
+                                    vehicleId: vehicleIdController.text.trim(),
+                                  )
+                                : await _viewModel.registerDevice(
+                                    macController.text,
+                                  );
+                            if (!sheetCtx.mounted) return;
+                            setModalState(() => isSaving = false);
+                            if (ok) {
+                              Navigator.of(sheetCtx).pop();
+                            }
+                          }();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    macController.dispose();
+    vehicleIdController.dispose();
   }
 
   @override
@@ -115,14 +301,17 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
       listenable: _viewModel,
       builder: (context, _) {
         final vm = _viewModel;
+        final allAlerts = vm.alertsForSeverity(null);
+        final criticalAlerts = vm.alertsForSeverity('CRITICAL');
+        final warningAlerts = vm.alertsForSeverity('WARNING');
 
         return Scaffold(
           backgroundColor: DriveOSColors.warmNeutral,
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton: DriveOSPrimaryPillButton(
             key: const Key('fab_register_obd2'),
-            onPressed: _showRegisterDeviceDialog,
-            icon: const Icon(Icons.bluetooth_searching_rounded),
-            label: Text(loc.translate('register_obd2')),
+            onPressed: _showRegisterDeviceSheet,
+            icon: Icons.bluetooth_searching_rounded,
+            label: loc.translate('register_obd2'),
           ),
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
@@ -130,108 +319,90 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
             ),
             body: Column(
               children: [
+                // Snapshot Access Card + Fleet OBD2 summary
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: DriveOSColors.borderSlate),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0F172A).withAlpha(9),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              _TelemetryChip(
+                                icon: Icons.bluetooth_connected_rounded,
+                                label:
+                                    '${vm.devices.length} ${loc.translate('obd2_devices_count')}',
+                                color: DriveOSColors.primaryBlue,
+                              ),
+                              _TelemetryChip(
+                                icon: Icons.link_rounded,
+                                label:
+                                    '${vm.registrations.length} ${loc.translate('active_links_count')}',
+                                color: DriveOSColors.secondaryTeal,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        DriveOSPrimaryPillButton(
+                          label: loc.translate('live_sensors_title'),
+                          icon: Icons.analytics_outlined,
+                          onPressed: () => _openLiveSensors(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
                 DriveOSKanbanTabBar(
                   controller: _tabController,
                   tabs: [
                     DriveOSKanbanTabItem(
                       label: loc.translate('all_tab'),
-                      count: vm.dtcAlerts.length,
+                      count: allAlerts.length,
                     ),
                     DriveOSKanbanTabItem(
                       label: loc.translate('critical_severity'),
+                      count: criticalAlerts.length,
                     ),
                     DriveOSKanbanTabItem(
                       label: loc.translate('warning_severity'),
+                      count: warningAlerts.length,
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _TelemetryStatTile(
-                          label: loc.translate('obd2_devices_count'),
-                          value: '${vm.devices.length}',
-                          color: DriveOSColors.primaryBlue,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _TelemetryStatTile(
-                          label: loc.translate('active_links_count'),
-                          value: '${vm.registrations.length}',
-                          color: DriveOSColors.secondaryTeal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 6),
+
                 if (vm.errorMessage != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                     child: AuthErrorBanner(message: vm.errorMessage!),
                   ),
+
                 Expanded(
-                  child: DriveOSContentTransition(
-                    child: vm.isLoading && vm.dtcAlerts.isEmpty
-                        ? const DriveOSSkeletonCardList(
-                            key: ValueKey('telemetry_skeleton'),
-                          )
-                        : vm.dtcAlerts.isEmpty
-                            ? Center(
-                                key: const ValueKey('telemetry_empty'),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const DriveOSEmptyStateIcon(
-                                      icon: Icons.sensors_outlined,
-                                      color: DriveOSColors.secondaryTeal,
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      loc.translate('no_dtc_alerts'),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: DriveOSColors.graphiteText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : DriveOSPullToRefresh(
-                                key: const ValueKey('telemetry_list'),
-                                onRefresh: () =>
-                                    vm.loadTelemetry(widget.branchId),
-                                child: ListView.separated(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    12,
-                                    16,
-                                    110,
-                                  ),
-                                  itemCount: vm.dtcAlerts.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final alert = vm.dtcAlerts[index];
-                                    return InkWell(
-                                      borderRadius: BorderRadius.circular(16),
-                                      onTap: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                DtcDetailPage(alert: alert),
-                                          ),
-                                        );
-                                      },
-                                      child: _DtcAlertCard(alert: alert),
-                                    );
-                                  },
-                                ),
-                              ),
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: _severities
+                        .map((sev) => _buildAlertsTab(vm, sev, loc))
+                        .toList(),
                   ),
                 ),
               ],
@@ -241,111 +412,101 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
       },
     );
   }
-}
 
-class _TelemetryStatTile extends StatelessWidget {
-  const _TelemetryStatTile({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: DriveOSColors.borderSlate),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: DriveOSColors.graphiteText.withValues(alpha: 0.65),
-            ),
-          ),
-        ],
+  Widget _buildAlertsTab(
+    TelemetryViewModel vm,
+    String? severity,
+    AppLocalizations loc,
+  ) {
+    final tabAlerts = vm.alertsForSeverity(severity);
+    return DriveOSPullToRefresh(
+      key: severity == null ? const Key('telemetry_list') : null,
+      onRefresh: () => vm.loadTelemetry(widget.branchId),
+      child: DriveOSContentTransition(
+        child: vm.isLoading && tabAlerts.isEmpty
+            ? const DriveOSSkeletonCardList(
+                key: ValueKey('telemetry_skeleton'),
+              )
+            : tabAlerts.isEmpty
+                ? ListView(
+                    key: severity == null
+                        ? const ValueKey('telemetry_empty')
+                        : null,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(32, 64, 32, 120),
+                    children: [
+                      const Center(
+                        child: DriveOSEmptyStateIcon(
+                          icon: Icons.sensors_outlined,
+                          color: DriveOSColors.secondaryTeal,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        loc.translate('no_dtc_alerts'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: DriveOSColors.graphiteText,
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                    itemCount: tabAlerts.length,
+                    itemBuilder: (context, index) {
+                      final alert = tabAlerts[index];
+                      return DtcAlertCard(
+                        alert: alert,
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => DtcDetailPage(alert: alert),
+                            ),
+                          );
+                        },
+                        onViewSensors: () => _openLiveSensors(alert.vehicleId),
+                        onOpenWorkOrder: () => _openWorkOrderFromDtc(alert),
+                      );
+                    },
+                  ),
       ),
     );
   }
 }
 
-class _DtcAlertCard extends StatelessWidget {
-  const _DtcAlertCard({required this.alert});
+class _TelemetryChip extends StatelessWidget {
+  const _TelemetryChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
 
-  final DtcAlert alert;
+  final IconData icon;
+  final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final isCritical = alert.severity.toUpperCase() == 'CRITICAL' ||
-        alert.severity.toUpperCase() == 'HIGH';
-    final badgeColor = isCritical
-        ? DriveOSColors.severityCrimson
-        : DriveOSColors.severityAmber;
-
     return Container(
-      key: Key('dtc_alert_card_${alert.id}'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+        color: color.withAlpha(18),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                alert.dtcCode,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: badgeColor,
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  alert.severity,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: badgeColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
+          Icon(icon, size: 13.5, color: color),
+          const SizedBox(width: 5),
           Text(
-            alert.description,
+            label,
             style: TextStyle(
-              fontSize: 13.5,
-              color: DriveOSColors.graphiteText.withValues(alpha: 0.78),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: color,
             ),
           ),
         ],
