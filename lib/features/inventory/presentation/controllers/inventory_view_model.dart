@@ -46,6 +46,10 @@ class InventoryViewModel extends ChangeNotifier {
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
 
+  /// Active branch display name from [SessionStorage].
+  String get activeBranchName =>
+      _sessionStorage.activeBranchName ?? 'DriveOS Branch';
+
   /// Products filtered locally by [searchQuery].
   List<InventoryProduct> get filteredProducts {
     final query = searchQuery.trim().toLowerCase();
@@ -57,6 +61,26 @@ class InventoryViewModel extends ChangeNotifier {
               p.sku.toLowerCase().contains(query),
         )
         .toList();
+  }
+
+  /// Returns [filteredProducts] matching [stockTab] (`null`, `'LOW_STOCK'`, or
+  /// `'OUT_OF_STOCK'`).
+  List<InventoryProduct> productsForStockTab(String? stockTab) {
+    final base = filteredProducts;
+    if (stockTab == null) return base;
+    if (stockTab == 'OUT_OF_STOCK') {
+      return base.where((p) => p.currentStock <= 0).toList();
+    }
+    if (stockTab == 'LOW_STOCK') {
+      return base
+          .where(
+            (p) =>
+                p.currentStock > 0 &&
+                (p.lowStockAlert || p.currentStock <= p.minimumStock),
+          )
+          .toList();
+    }
+    return base;
   }
 
   /// Updates [searchQuery] and notifies listeners.
