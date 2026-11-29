@@ -43,6 +43,9 @@ class InventoryViewModel extends ChangeNotifier {
   /// Raw products loaded for the active branch.
   List<InventoryProduct> products = const [];
 
+  /// Active suppliers in the current tenant.
+  List<Supplier> suppliers = const [];
+
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
 
@@ -133,6 +136,38 @@ class InventoryViewModel extends ChangeNotifier {
     }
   }
 
+  /// Loads active suppliers for batch reception traceability.
+  Future<void> loadSuppliers() async {
+    try {
+      suppliers = await _manageProducts.listSuppliers();
+      notifyListeners();
+    } catch (_) {
+      // Keep suppliers empty quietly if unavailable.
+    }
+  }
+
+  /// Creates a new supplier and prepends it to [suppliers].
+  Future<Supplier?> createSupplier({
+    required String name,
+    String? taxId,
+    String? phone,
+  }) async {
+    try {
+      final created = await _manageProducts.createSupplier(
+        name: name,
+        taxId: taxId,
+        phone: phone,
+      );
+      suppliers = [created, ...suppliers];
+      notifyListeners();
+      return created;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return null;
+    }
+  }
+
   /// Creates a new catalog product in the active branch.
   Future<bool> createProduct({
     required String category,
@@ -141,6 +176,11 @@ class InventoryViewModel extends ChangeNotifier {
     required double salePrice,
     required int minimumStock,
     String? description,
+    String? mpn,
+    String? unitOfMeasure,
+    String? warehouseLocation,
+    int? maximumStock,
+    String? compatibility,
   }) async {
     if (activeBranchId.isEmpty) {
       errorMessage = 'Please select an active branch first.';
@@ -161,10 +201,64 @@ class InventoryViewModel extends ChangeNotifier {
         description: description,
         salePrice: salePrice,
         minimumStock: minimumStock,
+        mpn: mpn,
+        unitOfMeasure: unitOfMeasure,
+        warehouseLocation: warehouseLocation,
+        maximumStock: maximumStock,
+        compatibility: compatibility,
       );
       products = [created, ...products];
       isLoading = false;
       notifyListeners();
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Registers a FIFO batch directly or via a traceable [GoodsReceipt] when
+  /// [supplierId] and [invoiceNumber] are provided.
+  Future<bool> registerBatch({
+    required String productId,
+    required String batchNumber,
+    required int quantity,
+    required double purchasePrice,
+    DateTime? expirationDate,
+    String? supplierId,
+    String? invoiceNumber,
+  }) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final hasSupplier = supplierId != null && supplierId.isNotEmpty;
+      final hasInvoice =
+          invoiceNumber != null && invoiceNumber.trim().isNotEmpty;
+      if (hasSupplier && hasInvoice && activeBranchId.isNotEmpty) {
+        await _manageProducts.createDirectReceipt(
+          branchId: activeBranchId,
+          supplierId: supplierId,
+          invoiceNumber: invoiceNumber,
+          productId: productId,
+          batchNumber: batchNumber,
+          quantity: quantity,
+          purchasePrice: purchasePrice,
+          expirationDate: expirationDate,
+        );
+      } else {
+        await _manageProducts.addBatch(
+          productId: productId,
+          batchNumber: batchNumber,
+          quantity: quantity,
+          purchasePrice: purchasePrice,
+          expirationDate: expirationDate,
+        );
+      }
+      await loadProducts();
       return true;
     } catch (error) {
       errorMessage = error.toString().replaceFirst('Exception: ', '');
