@@ -3,7 +3,6 @@ import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
-import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
 import 'package:mobile_application_driveos/features/iot/presentation/views/live_sensors_monitor_page.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_orders_view_model.dart';
@@ -46,8 +45,8 @@ class DtcDetailPage extends StatelessWidget {
       backgroundColor: DriveOSColors.warmNeutral,
       body: DriveOSCollapsibleHeaderBody(
         header: DriveOSPageHeader(
-          title: '${loc.translate('dtc_detail_title')} · ${alert.dtcCode}',
-          subtitle: 'Vehicle: ${alert.vehicleId}',
+          title: 'DTC · ${alert.dtcCode}',
+          subtitle: 'Vehicle: ${alert.vehicleId} · Recorded alert',
           showBackButton: true,
         ),
         body: ListView(
@@ -134,33 +133,125 @@ class DtcDetailPage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => LiveSensorsMonitorPage(
-                      vehicleId: alert.vehicleId,
+            const SizedBox(height: 20),
+            const Text(
+              'FREEZE FRAME DATA',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: DriveOSColors.borderSlate),
+              ),
+              child: alert.sensorValues.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'No freeze-frame sensor values attached to this alert. Open Latest Snapshot to inspect recorded readings.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: alert.sensorValues.entries.map((entry) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: DriveOSColors.warmNeutral,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                entry.key,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                              Text(
+                                entry.value.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: DriveOSColors.graphiteText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => LiveSensorsMonitorPage(
+                            vehicleId: alert.vehicleId,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.analytics_outlined, size: 16),
+                    label: const Text('Latest Snapshot'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: DriveOSColors.graphiteText,
+                      side: const BorderSide(
+                        color: DriveOSColors.borderSlate,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
-                );
-              },
-              icon: const Icon(Icons.speed_rounded),
-              label: Text(loc.translate('view_live_sensors')),
-            ),
-            const SizedBox(height: 14),
-            DriveOSPrimaryPillButton(
-              label: loc.translate('open_work_order'),
-              icon: Icons.build_outlined,
-              onPressed: () {
-                final vm =
-                    workOrdersViewModel ?? getIt<WorkOrdersViewModel>();
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CreateWorkOrderPage(viewModel: vm),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      final vm =
+                          workOrdersViewModel ?? getIt<WorkOrdersViewModel>();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CreateWorkOrderPage(viewModel: vm),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.post_add_rounded, size: 16),
+                    label: Text(loc.translate('open_work_order')),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F172A),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
                   ),
-                );
-              },
+                ),
+              ],
             ),
           ],
         ),

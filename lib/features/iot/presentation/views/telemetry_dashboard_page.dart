@@ -316,10 +316,13 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: loc.translate('telemetry_title'),
+              subtitle: vm.activeBranchName.isNotEmpty
+                  ? 'DTC Alerts & Snapshots · ${vm.activeBranchName}'
+                  : 'DTC Alerts & Snapshots',
             ),
             body: Column(
               children: [
-                // Snapshot Access Card + Fleet OBD2 summary
+                // Snapshot Access Card
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                   child: Container(
@@ -345,17 +348,17 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                           child: Wrap(
                             spacing: 8,
                             runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              _TelemetryChip(
-                                icon: Icons.bluetooth_connected_rounded,
-                                label:
-                                    '${vm.devices.length} ${loc.translate('obd2_devices_count')}',
+                              const _TelemetryChip(
+                                icon: Icons.history_toggle_off_rounded,
+                                label: 'OBD2 Snapshots',
                                 color: DriveOSColors.primaryBlue,
                               ),
                               _TelemetryChip(
-                                icon: Icons.link_rounded,
+                                icon: Icons.bluetooth_connected_rounded,
                                 label:
-                                    '${vm.registrations.length} ${loc.translate('active_links_count')}',
+                                    '${vm.devices.length} OBD2 · ${vm.registrations.length} Active',
                                 color: DriveOSColors.secondaryTeal,
                               ),
                             ],
@@ -363,7 +366,7 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                         ),
                         const SizedBox(width: 8),
                         DriveOSPrimaryPillButton(
-                          label: loc.translate('live_sensors_title'),
+                          label: 'Latest Snapshot',
                           icon: Icons.analytics_outlined,
                           onPressed: () => _openLiveSensors(),
                         ),
