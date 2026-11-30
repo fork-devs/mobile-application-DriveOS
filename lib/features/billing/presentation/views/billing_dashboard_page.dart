@@ -326,24 +326,11 @@ class _QuotesList extends StatelessWidget {
     final dateFmt = DateFormat('dd MMM yyyy, HH:mm');
 
     if (quotes.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const DriveOSEmptyStateIcon(
-              icon: Icons.request_quote_outlined,
-              color: DriveOSColors.primaryBlue,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              loc.translate('no_quotes'),
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: DriveOSColors.graphiteText,
-              ),
-            ),
-          ],
-        ),
+      return _BillingEmptyState(
+        icon: Icons.request_quote_outlined,
+        title: loc.translate('no_quotes'),
+        subtitle: 'Pull down to refresh or send a quote from a work order',
+        onRefresh: onRefresh,
       );
     }
 
@@ -498,24 +485,11 @@ class _VouchersList extends StatelessWidget {
     final loc = AppLocalizations.of(context);
 
     if (vouchers.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const DriveOSEmptyStateIcon(
-              icon: Icons.receipt_long_outlined,
-              color: DriveOSColors.secondaryTeal,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              loc.translate('no_vouchers'),
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: DriveOSColors.graphiteText,
-              ),
-            ),
-          ],
-        ),
+      return _BillingEmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: loc.translate('no_vouchers'),
+        subtitle: 'Pull down to refresh or issue one from an approved quote',
+        onRefresh: onRefresh,
       );
     }
 
@@ -645,6 +619,65 @@ class _VouchersList extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _BillingEmptyState extends StatelessWidget {
+  const _BillingEmptyState({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onRefresh,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return DriveOSPullToRefresh(
+      onRefresh: onRefresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DriveOSEmptyStateIcon(icon: icon),
+                    const SizedBox(height: 16),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: DriveOSColors.graphiteText,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
