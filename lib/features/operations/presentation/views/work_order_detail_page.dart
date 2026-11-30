@@ -471,6 +471,13 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                           ),
                           const SizedBox(height: 18),
 
+                          if (!widget.readOnly &&
+                              vm.isSupervisorOrAdmin &&
+                              !isCompleted) ...[
+                            _OrderWorkflowBanner(viewModel: vm),
+                            const SizedBox(height: 16),
+                          ],
+
                           // Tasks Section Header
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -519,6 +526,7 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                 task: task,
                                 viewModel: vm,
                                 readOnly: widget.readOnly,
+                                orderExecutable: vm.isOrderExecutable,
                                 canExecute: vm.canExecuteTask(task),
                                 onTap: () =>
                                     _showTaskDetailSheet(context, vm, task.id),
@@ -802,6 +810,7 @@ class _TaskCard extends StatelessWidget {
     required this.task,
     required this.viewModel,
     required this.readOnly,
+    required this.orderExecutable,
     required this.canExecute,
     required this.onTap,
     required this.onStart,
@@ -811,6 +820,7 @@ class _TaskCard extends StatelessWidget {
   final WorkOrderTask task;
   final WorkOrderDetailViewModel viewModel;
   final bool readOnly;
+  final bool orderExecutable;
   final bool canExecute;
   final VoidCallback onTap;
   final VoidCallback onStart;
@@ -1001,7 +1011,30 @@ class _TaskCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (!readOnly && !isCompleted && !canExecute) ...[
+                if (!readOnly && !isCompleted && !orderExecutable) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: DriveOSColors.severityAmber.withAlpha(24),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Awaiting approval (IN_PROGRESS)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else if (!readOnly && !isCompleted && !canExecute) ...[
                   const SizedBox(height: 12),
                   Align(
                     alignment: Alignment.centerRight,
@@ -1564,6 +1597,312 @@ class _AddTaskSheetContentState extends State<_AddTaskSheetContent> {
                   borderRadius: 14,
                   onPressed: _submit,
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderWorkflowBanner extends StatelessWidget {
+  const _OrderWorkflowBanner({required this.viewModel});
+
+  final WorkOrderDetailViewModel viewModel;
+
+  Future<void> _openCreateQuoteSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _CreateQuoteSheetContent(viewModel: viewModel),
+    );
+  }
+
+  Future<void> _runAction(
+    BuildContext context,
+    Future<bool> Function() action,
+    String successMessage,
+  ) async {
+    final ok = await action();
+    if (!context.mounted) return;
+    DriveOSToast.show(
+      context,
+      ok ? successMessage : (viewModel.errorMessage ?? 'Action failed'),
+      type: ok ? DriveOSToastType.success : DriveOSToastType.error,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = viewModel.order?.status.toUpperCase() ?? '';
+    final isOpenOrReceived = status == 'OPEN' || status == 'RECEIVED';
+    final isDiagnosis = status == 'IN_DIAGNOSIS' || status == 'DIAGNOSIS';
+    final isQuoted = status == 'QUOTED';
+
+    if (!isOpenOrReceived && !isDiagnosis && !isQuoted) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: DriveOSColors.borderSlate),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Order Workflow',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: DriveOSColors.graphiteText,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (isOpenOrReceived)
+                OutlinedButton.icon(
+                  onPressed: () => _runAction(
+                    context,
+                    () => viewModel.transitionOrder('IN_DIAGNOSIS'),
+                    'Order moved to IN_DIAGNOSIS.',
+                  ),
+                  icon: const Icon(Icons.biotech_outlined, size: 16),
+                  label: const Text('Start Diagnosis'),
+                ),
+              if (isOpenOrReceived || isDiagnosis)
+                FilledButton.icon(
+                  onPressed: () => _openCreateQuoteSheet(context),
+                  icon: const Icon(Icons.request_quote_outlined, size: 16),
+                  label: const Text('Send Consolidated Quote'),
+                ),
+              if (isQuoted)
+                FilledButton.icon(
+                  onPressed: () => _runAction(
+                    context,
+                    viewModel.approveOrder,
+                    'Order approved and ready for execution.',
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: DriveOSColors.preventiveGreen,
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 16),
+                  label: const Text('Approve & Start Work'),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: () => _runAction(
+                    context,
+                    () => viewModel.transitionOrder('IN_PROGRESS'),
+                    'Order moved to IN_PROGRESS.',
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                  label: const Text('Start Work'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateQuoteSheetContent extends StatefulWidget {
+  const _CreateQuoteSheetContent({required this.viewModel});
+
+  final WorkOrderDetailViewModel viewModel;
+
+  @override
+  State<_CreateQuoteSheetContent> createState() =>
+      _CreateQuoteSheetContentState();
+}
+
+class _CreateQuoteSheetContentState extends State<_CreateQuoteSheetContent> {
+  final _discountController = TextEditingController(text: '0');
+  final _notesController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _discountController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _isSaving) return;
+    final discount =
+        double.tryParse(_discountController.text.trim()) ?? 0.0;
+    setState(() => _isSaving = true);
+    final ok = await widget.viewModel.createConsolidatedQuote(
+      discountPercentage: discount,
+      notes: _notesController.text.trim().isEmpty
+          ? null
+          : _notesController.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    if (ok) {
+      Navigator.of(context).pop();
+      DriveOSToast.show(
+        context,
+        'Consolidated quote created and sent.',
+        type: DriveOSToastType.success,
+      );
+    } else {
+      DriveOSToast.show(
+        context,
+        widget.viewModel.errorMessage ?? 'Could not create quote',
+        type: DriveOSToastType.error,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 12,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: DriveOSColors.primaryBlue.withAlpha(20),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.request_quote_outlined,
+                      color: DriveOSColors.primaryBlue,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Consolidated Quote',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: DriveOSColors.graphiteText,
+                          ),
+                        ),
+                        Text(
+                          'Consolidates all tasks and proposed parts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                    color: const Color(0xFF64748B),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _discountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Discount (%)',
+                  filled: true,
+                  fillColor: DriveOSColors.warmNeutral,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: DriveOSColors.borderSlate,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: DriveOSColors.borderSlate,
+                    ),
+                  ),
+                ),
+                validator: (v) {
+                  final parsed = double.tryParse((v ?? '').trim());
+                  if (parsed == null || parsed < 0 || parsed > 100) {
+                    return '0 - 100';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _notesController,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'Notes (Optional)',
+                  filled: true,
+                  fillColor: DriveOSColors.warmNeutral,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: DriveOSColors.borderSlate,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: DriveOSColors.borderSlate,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              DriveOSLiquidButton(
+                expand: true,
+                height: 48,
+                borderRadius: 14,
+                icon: Icons.send_rounded,
+                label: _isSaving ? 'Sending...' : 'Create & Send Quote',
+                onPressed: _submit,
+              ),
             ],
           ),
         ),
