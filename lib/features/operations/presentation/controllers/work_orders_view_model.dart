@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
+import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
+import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/operations/application/operations_application.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 
@@ -11,6 +13,12 @@ import 'package:mobile_application_driveos/features/operations/domain/operations
 /// tabs.
 class WorkOrdersViewModel extends ChangeNotifier {
   final ManageWorkOrders _manageWorkOrders;
+
+  /// Optional fleet vehicles use case to resolve plates and models.
+  final GetVehicles? getVehicles;
+
+  /// Optional fleet customers use case to resolve owner names and phones.
+  final GetCustomers? getCustomers;
   final SessionStorage _sessionStorage;
   final DomainEventBus? _eventBus;
   StreamSubscription<ActiveBranchChangedEvent>? _branchSubscription;
@@ -18,6 +26,8 @@ class WorkOrdersViewModel extends ChangeNotifier {
   /// Creates a [WorkOrdersViewModel].
   WorkOrdersViewModel({
     required this._manageWorkOrders,
+    this.getVehicles,
+    this.getCustomers,
     required this._sessionStorage,
     this._eventBus,
   }) {
@@ -36,6 +46,36 @@ class WorkOrdersViewModel extends ChangeNotifier {
 
   /// Loaded work orders matching the current filter.
   List<WorkOrder> orders = const [];
+
+  /// Fleet vehicles indexed by ID for card display.
+  Map<String, Vehicle> vehiclesById = const {};
+
+  /// Fleet customers indexed by ID for card display.
+  Map<String, Customer> customersById = const {};
+
+  /// Returns vehicle brand and model for [order], or empty string if unknown.
+  String vehicleTitleFor(WorkOrder order) {
+    final v = order.vehicleId != null ? vehiclesById[order.vehicleId!] : null;
+    if (v == null) return '';
+    return '${v.brand} ${v.model}'.trim();
+  }
+
+  /// Returns vehicle plate for [order], or empty string if unknown.
+  String vehiclePlateFor(WorkOrder order) {
+    final v = order.vehicleId != null ? vehiclesById[order.vehicleId!] : null;
+    return v?.plate ?? '';
+  }
+
+  /// Returns customer name and optional phone for [order].
+  String customerLabelFor(WorkOrder order) {
+    final c =
+        order.customerId != null ? customersById[order.customerId!] : null;
+    final v = order.vehicleId != null ? vehiclesById[order.vehicleId!] : null;
+    final name = c?.fullName ?? v?.customerName ?? '';
+    final phone = c?.phone ?? v?.customerPhone ?? '';
+    if (name.isEmpty) return '';
+    return phone.isNotEmpty ? '$name · $phone' : name;
+  }
 
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
@@ -68,9 +108,36 @@ class WorkOrdersViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      orders = await _manageWorkOrders.list(
+      final ordersFuture = _manageWorkOrders.list(
         branchId: activeBranchId.isEmpty ? null : activeBranchId,
       );
+      final vehiclesFuture = () async {
+        if (getVehicles == null) return <Vehicle>[];
+        try {
+          return await getVehicles!();
+        } catch (_) {
+          return <Vehicle>[];
+        }
+      }();
+      final customersFuture = () async {
+        if (getCustomers == null) return <Customer>[];
+        try {
+          return await getCustomers!();
+        } catch (_) {
+          return <Customer>[];
+        }
+      }();
+
+      final results = await Future.wait([
+        ordersFuture,
+        vehiclesFuture,
+        customersFuture,
+      ]);
+      orders = results[0] as List<WorkOrder>;
+      final loadedVehicles = results[1] as List<Vehicle>;
+      final loadedCustomers = results[2] as List<Customer>;
+      vehiclesById = {for (final v in loadedVehicles) v.id: v};
+      customersById = {for (final c in loadedCustomers) c.id: c};
       isLoading = false;
       notifyListeners();
     } catch (error) {
