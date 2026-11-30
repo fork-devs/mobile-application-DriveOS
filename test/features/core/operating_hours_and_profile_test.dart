@@ -119,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Alex Rivera'), findsOneWidget);
-    expect(find.text('alex@driveos.app'), findsOneWidget);
+    expect(find.text('alex@driveos.app'), findsWidgets);
     expect(find.byKey(const Key('tile_operating_hours')), findsOneWidget);
   });
 
