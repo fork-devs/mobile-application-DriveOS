@@ -84,66 +84,72 @@ class DtcAlertCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: DriveOSColors.graphiteText,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        alert.dtcCode,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: severityBg,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isCritical
-                                  ? Icons.warning_rounded
-                                  : Icons.info_outline_rounded,
-                              size: 13,
-                              color: severityColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: DriveOSColors.graphiteText,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
                               child: Text(
-                                alert.severity.toUpperCase(),
-                                overflow: TextOverflow.ellipsis,
+                                alert.dtcCode,
                                 maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 11,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  color: Colors.white,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.bold,
-                                  color: severityColor,
+                                  letterSpacing: 1,
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: severityBg,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isCritical
+                                      ? Icons.warning_rounded
+                                      : Icons.info_outline_rounded,
+                                  size: 13,
+                                  color: severityColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  alert.severity.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: severityColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const Spacer(),
-                    if (alert.createdAt != null)
+                    if (alert.createdAt != null) ...[
+                      const SizedBox(width: 8),
                       Text(
                         DateFormat('dd/MM HH:mm').format(
                           alert.createdAt!.toLocal(),
@@ -153,6 +159,7 @@ class DtcAlertCard extends StatelessWidget {
                           color: Color(0xFF64748B),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 if (alert.title != null && alert.title!.isNotEmpty) ...[

@@ -203,46 +203,56 @@ class _DtcDetailPageState extends State<DtcDetailPage> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: DriveOSColors.graphiteText,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          alert.dtcCode,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                          ),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: DriveOSColors.graphiteText,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  alert.dtcCode,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: severityColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                alert.severity.toUpperCase(),
+                                style: TextStyle(
+                                  color: severityColor,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: severityColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          alert.severity.toUpperCase(),
-                          style: TextStyle(
-                            color: severityColor,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      if (alert.createdAt != null)
+                      if (alert.createdAt != null) ...[
+                        const SizedBox(width: 8),
                         Text(
                           DateFormat('dd/MM/yy HH:mm')
                               .format(alert.createdAt!.toLocal()),
@@ -251,6 +261,7 @@ class _DtcDetailPageState extends State<DtcDetailPage> {
                             color: Color(0xFF64748B),
                           ),
                         ),
+                      ],
                     ],
                   ),
                   if (alert.title != null && alert.title!.isNotEmpty) ...[
