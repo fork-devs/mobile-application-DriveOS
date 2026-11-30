@@ -243,10 +243,6 @@ class _RegisterBatchSheetContentState
       ),
     );
 
-    nameCtrl.dispose();
-    taxCtrl.dispose();
-    phoneCtrl.dispose();
-
     if (created != null && mounted) {
       setState(() {
         _suppliers = [created, ..._suppliers];
