@@ -876,6 +876,9 @@ class _TaskCard extends StatelessWidget {
                                     .resolveProduct(task.products[i].productId)
                                     ?.name ??
                                 'Spare part',
+                            imageUrl: viewModel
+                                .resolveProduct(task.products[i].productId)
+                                ?.imageUrl,
                           ),
                         ],
                       ],
@@ -890,20 +893,57 @@ class _TaskCard extends StatelessWidget {
                       if (status == 'PENDING')
                         OutlinedButton.icon(
                           onPressed: onStart,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: DriveOSColors.primaryBlue,
+                            side: const BorderSide(
+                              color: DriveOSColors.primaryBlue,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                           icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                          label: Text(loc.translate('start_task')),
+                          label: Text(
+                            loc.translate('start_task'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       if (status == 'DOING')
-                        FilledButton.icon(
+                        DriveOSLiquidButton(
                           onPressed: onComplete,
-                          icon: const Icon(Icons.check_rounded, size: 16),
-                          label: Text(loc.translate('complete_task')),
+                          icon: Icons.check_rounded,
+                          label: loc.translate('complete_task'),
+                          height: 36,
+                          borderRadius: 10,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                         ),
                       if (isCompleted)
                         OutlinedButton.icon(
                           onPressed: onReopen,
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                           icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: Text(loc.translate('reopen_task')),
+                          label: Text(
+                            loc.translate('reopen_task'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -975,16 +1015,20 @@ class _TaskProductPreviewRow extends StatelessWidget {
   const _TaskProductPreviewRow({
     required this.product,
     required this.name,
+    this.imageUrl,
   });
 
   final TaskProduct product;
   final String name;
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
     final moneyFmt = NumberFormat('#,##0.00', 'en_US');
     return Row(
       children: [
+        _SparePartThumb(imageUrl: imageUrl, size: 32, borderRadius: 8),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
             name,
@@ -1283,10 +1327,15 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
     }
   }
 
-  Future<void> _pickAndUploadEvidence(WorkOrderTask task) async {
+  Future<void> _pickAndUploadEvidence(
+    WorkOrderTask task,
+    ImageSource source,
+  ) async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
+      maxWidth: 1600,
+      maxHeight: 1200,
       imageQuality: 85,
     );
     if (picked == null) return;
@@ -1303,6 +1352,48 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
           ? 'Evidence uploaded.'
           : (widget.viewModel.errorMessage ?? 'Upload failed'),
       type: ok ? DriveOSToastType.success : DriveOSToastType.error,
+    );
+  }
+
+  void _showEvidenceSourcePicker(WorkOrderTask task) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: DriveOSColors.primaryBlue,
+                ),
+                title: const Text('Take photo with camera'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickAndUploadEvidence(task, ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: DriveOSColors.primaryBlue,
+                ),
+                title: const Text('Choose from gallery'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickAndUploadEvidence(task, ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1793,7 +1884,7 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                         TextButton.icon(
                           onPressed: _isBusy
                               ? null
-                              : () => _pickAndUploadEvidence(task),
+                              : () => _showEvidenceSourcePicker(task),
                           icon: const Icon(
                             Icons.add_a_photo_outlined,
                             size: 18,
@@ -1848,6 +1939,140 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                         },
                       ),
                     ),
+                  const SizedBox(height: 16),
+                  // Cost breakdown card
+                  Builder(
+                    builder: (context) {
+                      final partsTotal = task.products.fold<double>(
+                        0.0,
+                        (sum, p) => sum + p.totalAmount,
+                      );
+                      final laborTotal = (task.totalAmount - partsTotal)
+                          .clamp(0.0, double.infinity);
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: DriveOSColors.warmNeutral,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: DriveOSColors.borderSlate),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Labor / Service',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                                Text(
+                                  'S/ ${moneyFmt.format(laborTotal)}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: DriveOSColors.graphiteText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Spare Parts',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                                Text(
+                                  'S/ ${moneyFmt.format(partsTotal)}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: DriveOSColors.graphiteText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Task Total',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: DriveOSColors.graphiteText,
+                                  ),
+                                ),
+                                Text(
+                                  'S/ ${moneyFmt.format(task.totalAmount)}',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: DriveOSColors.primaryBlue,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  if (!widget.readOnly &&
+                      task.status.toUpperCase() != 'COMPLETED') ...[
+                    const SizedBox(height: 16),
+                    if (task.status.toUpperCase() == 'DOING')
+                      DriveOSLiquidButton(
+                        expand: true,
+                        height: 48,
+                        borderRadius: 14,
+                        icon: Icons.check_rounded,
+                        label: AppLocalizations.of(context).translate(
+                          'complete_task',
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          widget.viewModel.completeTask(task.id);
+                        },
+                      )
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            widget.viewModel.startTask(task.id);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: DriveOSColors.primaryBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: Text(
+                            AppLocalizations.of(context).translate(
+                              'start_task',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -1856,6 +2081,50 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
       },
     );
   }
+}
+
+class _SparePartThumb extends StatelessWidget {
+  const _SparePartThumb({
+    this.imageUrl,
+    this.size = 32,
+    this.borderRadius = 8,
+  });
+
+  final String? imageUrl;
+  final double size;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl?.trim();
+    if (url != null && url.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Image.network(
+          url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _fallback(),
+        ),
+      );
+    }
+    return _fallback();
+  }
+
+  Widget _fallback() => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: DriveOSColors.primaryBlue.withAlpha(14),
+      borderRadius: BorderRadius.circular(borderRadius),
+    ),
+    child: Icon(
+      Icons.inventory_2_outlined,
+      size: size * 0.5,
+      color: DriveOSColors.primaryBlue,
+    ),
+  );
 }
 
 class _AddTaskSheetContent extends StatefulWidget {
