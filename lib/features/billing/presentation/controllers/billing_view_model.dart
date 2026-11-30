@@ -98,7 +98,7 @@ class BillingViewModel extends ChangeNotifier {
       for (final order in orders) {
         final hasTitle = order.title != null && order.title!.trim().isNotEmpty;
         resolved[order.orderId] = hasTitle
-            ? '${order.number} · ${order.title!.trim()}'
+            ? order.title!.trim()
             : order.number;
       }
       workOrderLabels = resolved;
