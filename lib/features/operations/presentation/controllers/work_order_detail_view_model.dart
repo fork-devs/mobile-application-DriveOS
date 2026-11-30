@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
+import 'package:mobile_application_driveos/features/inventory/application/inventory_application.dart';
+import 'package:mobile_application_driveos/features/inventory/domain/inventory_domain.dart';
 import 'package:mobile_application_driveos/features/operations/application/operations_application.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 
@@ -17,6 +19,12 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
   /// Optional fleet customers use case to resolve owner metadata.
   final GetCustomers? getCustomers;
 
+  /// Optional employee registrations use case to resolve branch mechanics.
+  final ManageEmployeeRegistrations? manageEmployees;
+
+  /// Optional inventory products use case to resolve spare part catalog.
+  final ManageInventoryProducts? manageProducts;
+
   /// Creates a [WorkOrderDetailViewModel].
   WorkOrderDetailViewModel({
     required this._manageWorkOrders,
@@ -24,6 +32,8 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
     this._manageEvidences,
     this.getVehicles,
     this.getCustomers,
+    this.manageEmployees,
+    this.manageProducts,
   });
 
   /// Whether work order details are loading.
@@ -46,6 +56,38 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
 
   /// Resolved customer entity for [order], if available.
   Customer? customer;
+
+  /// Approved branch mechanics available for task assignment.
+  List<EmployeeRegistration> mechanics = const [];
+
+  /// Branch inventory products available for task spare parts.
+  List<InventoryProduct> branchProducts = const [];
+
+  /// Returns a human-readable label for [mechanicId].
+  String resolveMechanicLabel(String? mechanicId) {
+    if (mechanicId == null || mechanicId.isEmpty) return 'Unassigned';
+    final match = mechanics
+        .where((m) => m.employeeId == mechanicId)
+        .firstOrNull;
+    if (match != null) {
+      return '${match.specialityName} (${match.role})';
+    }
+    return 'Assigned';
+  }
+
+  /// Resolves an [InventoryProduct] by [productId], if loaded.
+  InventoryProduct? resolveProduct(String productId) =>
+      branchProducts.where((p) => p.id == productId).firstOrNull;
+
+  /// Whether any task contains products awaiting supervisor or customer action.
+  bool get hasPendingSupplements => tasks.any(
+    (t) => t.products.any((p) => p.approvalStatus == 'PENDING_SUPERVISOR_CHECK'),
+  );
+
+  /// Whether any task contains products sent to customer awaiting decision.
+  bool get hasSentSupplements => tasks.any(
+    (t) => t.products.any((p) => p.approvalStatus == 'SENT_TO_CUSTOMER'),
+  );
 
   /// Total labor/service cost across [tasks] and direct order items.
   double get servicesTotal {
@@ -121,6 +163,24 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
           : customers
                 .where((c) => c.id == loadedOrder.customerId)
                 .firstOrNull;
+
+      final branchId = loadedOrder.branchId;
+      if (branchId != null && branchId.isNotEmpty) {
+        final catalogResults = await Future.wait([
+          manageEmployees != null
+              ? manageEmployees!
+                  .list(branchId: branchId, status: 'APPROVED')
+                  .catchError((_) => <EmployeeRegistration>[])
+              : Future.value(<EmployeeRegistration>[]),
+          manageProducts != null
+              ? manageProducts!
+                  .listByBranch(branchId: branchId)
+                  .catchError((_) => <InventoryProduct>[])
+              : Future.value(<InventoryProduct>[]),
+        ]);
+        mechanics = catalogResults[0] as List<EmployeeRegistration>;
+        branchProducts = catalogResults[1] as List<InventoryProduct>;
+      }
       isLoading = false;
       notifyListeners();
     } catch (error) {
@@ -174,6 +234,199 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
     } catch (error) {
       errorMessage = error.toString().replaceFirst('Exception: ', '');
       notifyListeners();
+    }
+  }
+
+  /// Assigns [mechanicId] to [taskId].
+  Future<bool> assignMechanic(String taskId, String mechanicId) =>
+      _mutateTaskBool(
+        () => _manageTasks.assignMechanic(
+          taskId: taskId,
+          mechanicId: mechanicId,
+        ),
+      );
+
+  /// Updates [taskId] details.
+  Future<bool> updateTask({
+    required String taskId,
+    required String serviceId,
+    String? assignedMechanicId,
+    required String description,
+    List<String> evidenceImages = const [],
+  }) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    return _mutateTaskBool(
+      () => _manageTasks.update(
+        workOrderId: currentOrder.orderId,
+        taskId: taskId,
+        serviceId: serviceId,
+        assignedMechanicId: assignedMechanicId,
+        description: description,
+        evidenceImages: evidenceImages,
+      ),
+    );
+  }
+
+  /// Deletes [taskId] from the active work order.
+  Future<bool> deleteTask(String taskId) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    try {
+      await _manageTasks.delete(
+        workOrderId: currentOrder.orderId,
+        taskId: taskId,
+      );
+      tasks = tasks.where((t) => t.id != taskId).toList();
+      notifyListeners();
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Adds or proposes a spare part on [taskId] and refreshes order totals.
+  Future<bool> addTaskProduct({
+    required String taskId,
+    required String productId,
+    required int quantity,
+    required double unitPrice,
+  }) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    try {
+      await _manageTasks.addProduct(
+        taskId: taskId,
+        productId: productId,
+        quantity: quantity,
+        unitPrice: unitPrice,
+      );
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Updates [productId] quantity on [taskId] and refreshes order totals.
+  Future<bool> updateTaskProductQuantity({
+    required String taskId,
+    required String productId,
+    required int quantity,
+  }) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    try {
+      await _manageTasks.updateProductQuantity(
+        taskId: taskId,
+        productId: productId,
+        quantity: quantity,
+      );
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Removes [productId] from [taskId] and refreshes order totals.
+  Future<bool> deleteTaskProduct({
+    required String taskId,
+    required String productId,
+  }) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    try {
+      await _manageTasks.deleteProduct(
+        taskId: taskId,
+        productId: productId,
+      );
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Uploads photographic evidence at [filePath] for [taskId].
+  Future<bool> uploadTaskEvidence({
+    required String taskId,
+    required String filePath,
+  }) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    return _mutateTaskBool(
+      () => _manageTasks.uploadEvidence(
+        workOrderId: currentOrder.orderId,
+        taskId: taskId,
+        filePath: filePath,
+      ),
+    );
+  }
+
+  /// Sends pending supervisor-checked supplements to the customer.
+  Future<bool> sendSupplementsToCustomer() async {
+    final currentOrder = order;
+    if (currentOrder == null || _manageEvidences == null) return false;
+    try {
+      await _manageEvidences.sendSupplementsToCustomer(currentOrder.orderId);
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Approves pending supplements for the active work order.
+  Future<bool> approveSupplements() async {
+    final currentOrder = order;
+    if (currentOrder == null || _manageEvidences == null) return false;
+    try {
+      await _manageEvidences.approveSupplements(currentOrder.orderId);
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Rejects pending supplements for the active work order.
+  Future<bool> rejectSupplements() async {
+    final currentOrder = order;
+    if (currentOrder == null || _manageEvidences == null) return false;
+    try {
+      await _manageEvidences.rejectSupplements(currentOrder.orderId);
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> _mutateTaskBool(Future<WorkOrderTask> Function() action) async {
+    try {
+      final updated = await action();
+      tasks = tasks.map((t) => t.id == updated.id ? updated : t).toList();
+      notifyListeners();
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
     }
   }
 
