@@ -53,4 +53,9 @@ class UserApi {
     );
     return UserAccountDto.fromJson(response as Map<String, dynamic>);
   }
+
+  /// Deletes the current profile avatar for [userId] from Cloudflare R2.
+  Future<void> deleteAvatar(String userId) async {
+    await _apiClient.delete(ApiConstants.userAvatar(userId));
+  }
 }

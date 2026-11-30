@@ -185,4 +185,9 @@ class CustomerVehicleApi {
     );
     return VehicleDto.fromJson(response as Map<String, dynamic>);
   }
+
+  /// Deletes the current photo for [vehicleId] from Cloudflare R2.
+  Future<void> deleteVehicleImage(String vehicleId) async {
+    await _apiClient.delete(ApiConstants.vehicleImage(vehicleId));
+  }
 }

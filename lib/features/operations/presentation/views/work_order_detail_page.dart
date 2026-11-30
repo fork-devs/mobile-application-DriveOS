@@ -2062,38 +2062,85 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                     )
                   else
                     SizedBox(
-                      height: 80,
+                      height: 88,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: task.evidenceImages.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (context, index) {
                           final url = task.evidenceImages[index];
-                          return GestureDetector(
-                            onTap: () => DriveOSPhotoGalleryViewer.open(
-                              context,
-                              imageUrls: task.evidenceImages,
-                              initialIndex: index,
-                              title: 'Task Evidence',
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.network(
-                                url,
-                                width: 80,
-                                height: 80,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  width: 80,
-                                  height: 80,
-                                  color: DriveOSColors.warmNeutral,
-                                  child: const Icon(
-                                    Icons.broken_image_outlined,
-                                    color: Color(0xFF94A3B8),
+                          return Stack(
+                            children: [
+                              GestureDetector(
+                                onTap: () => DriveOSPhotoGalleryViewer.open(
+                                  context,
+                                  imageUrls: task.evidenceImages,
+                                  initialIndex: index,
+                                  title: 'Task Evidence',
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.network(
+                                    url,
+                                    width: 88,
+                                    height: 88,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Container(
+                                      width: 88,
+                                      height: 88,
+                                      color: DriveOSColors.warmNeutral,
+                                      child: const Icon(
+                                        Icons.broken_image_outlined,
+                                        color: Color(0xFF94A3B8),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                              if (!widget.readOnly &&
+                                  task.status.toUpperCase() != 'COMPLETED')
+                                Positioned(
+                                  top: 4,
+                                  right: 4,
+                                  child: InkWell(
+                                    onTap: _isBusy
+                                        ? null
+                                        : () async {
+                                            setState(() => _isBusy = true);
+                                            final ok = await widget.viewModel
+                                                .deleteTaskEvidence(
+                                                  taskId: task.id,
+                                                  imageUrl: url,
+                                                );
+                                            if (!context.mounted) return;
+                                            setState(() => _isBusy = false);
+                                            DriveOSToast.show(
+                                              context,
+                                              ok
+                                                  ? 'Evidence deleted.'
+                                                  : (widget.viewModel
+                                                          .errorMessage ??
+                                                      'Could not delete evidence'),
+                                              type: ok
+                                                  ? DriveOSToastType.success
+                                                  : DriveOSToastType.error,
+                                            );
+                                          },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withAlpha(165),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        size: 13,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           );
                         },
                       ),

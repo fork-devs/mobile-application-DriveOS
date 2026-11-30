@@ -129,4 +129,17 @@ class ManageWorkOrderTasks {
       filePath: filePath,
     );
   }
+
+  /// Deletes photographic evidence [imageUrl] from [taskId].
+  Future<WorkOrderTask> deleteEvidence({
+    required String workOrderId,
+    required String taskId,
+    required String imageUrl,
+  }) {
+    return _repository.deleteTaskEvidence(
+      workOrderId: workOrderId,
+      taskId: taskId,
+      imageUrl: imageUrl,
+    );
+  }
 }

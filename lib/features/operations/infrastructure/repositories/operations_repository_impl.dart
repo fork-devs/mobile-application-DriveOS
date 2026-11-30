@@ -275,6 +275,20 @@ class OperationsRepositoryImpl implements OperationsRepository {
   }
 
   @override
+  Future<WorkOrderTask> deleteTaskEvidence({
+    required String workOrderId,
+    required String taskId,
+    required String imageUrl,
+  }) async {
+    final dto = await _taskApi.deleteTaskEvidence(
+      workOrderId: workOrderId,
+      taskId: taskId,
+      imageUrl: imageUrl,
+    );
+    return dto.toDomain();
+  }
+
+  @override
   Future<List<TaskProduct>> sendSupplementsToCustomer(String orderId) async {
     final dtos = await _workOrderApi.sendSupplementsToCustomer(orderId);
     return dtos.map((dto) => dto.toDomain()).toList();
