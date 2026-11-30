@@ -120,11 +120,11 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Vehicles (1)'));
+    await tester.tap(find.text('Vehicles'));
     await tester.pumpAndSettle();
     expect(find.text('ABC-123'), findsOneWidget);
 
-    await tester.tap(find.text('Customers (2)'));
+    await tester.tap(find.text('Customers'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Add customer'));

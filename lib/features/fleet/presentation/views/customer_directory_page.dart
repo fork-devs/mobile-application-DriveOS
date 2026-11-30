@@ -5,7 +5,10 @@ import 'package:mobile_application_driveos/core/localization/app_localizations.d
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_kanban_tab_bar.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
@@ -59,7 +62,8 @@ class CustomerDirectoryPage extends StatefulWidget {
 
 enum _DirectoryTab { customers, vehicles }
 
-class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
+class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
+    with SingleTickerProviderStateMixin {
   late final GetCustomers _getCustomers;
   late final CreateCustomer _createCustomer;
   late final ManageCustomer? _manageCustomer;
@@ -68,6 +72,7 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
   late final ManageVehicle? _manageVehicle;
   late final ManageCustomerRegistrations? _manageRegistrations;
   late final SessionStorage? _sessionStorage;
+  late final TabController _tabController;
 
   final _searchController = TextEditingController();
 
@@ -80,9 +85,20 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
   bool _filterByActiveBranch = false;
   String _query = '';
 
+  void _handleTabChanged() {
+    if (!mounted) return;
+    final next =
+        _tabController.index == 0 ? _DirectoryTab.customers : _DirectoryTab.vehicles;
+    if (_activeTab != next) {
+      setState(() => _activeTab = next);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this)
+      ..addListener(_handleTabChanged);
     _getCustomers = widget.getCustomers ?? getIt<GetCustomers>();
     _createCustomer = widget.createCustomer ?? getIt<CreateCustomer>();
     _manageCustomer =
@@ -110,6 +126,8 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
 
   @override
   void dispose() {
+    _tabController.removeListener(_handleTabChanged);
+    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -616,20 +634,16 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
     return Scaffold(
       backgroundColor: DriveOSColors.warmNeutral,
       floatingActionButton: _activeTab == _DirectoryTab.customers
-          ? FloatingActionButton.extended(
-              backgroundColor: DriveOSColors.primaryBlue,
-              foregroundColor: Colors.white,
+          ? DriveOSPrimaryPillButton(
+              icon: Icons.person_add_alt_1_rounded,
+              label: loc.translate('add_customer'),
               onPressed: _openCreateCustomerSheet,
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: Text(loc.translate('add_customer')),
             )
           : (_createVehicle != null
-                ? FloatingActionButton.extended(
-                    backgroundColor: DriveOSColors.primaryBlue,
-                    foregroundColor: Colors.white,
+                ? DriveOSPrimaryPillButton(
+                    icon: Icons.directions_car_filled_outlined,
+                    label: 'Add vehicle',
                     onPressed: () => _openCreateVehicleSheet(),
-                    icon: const Icon(Icons.directions_car_filled_outlined),
-                    label: const Text('Add vehicle'),
                   )
                 : null),
       body: DriveOSCollapsibleHeaderBody(
@@ -643,41 +657,18 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
         body: Column(
           children: [
             if (showVehiclesTab)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: DriveOSColors.borderSlate),
+              DriveOSKanbanTabBar(
+                controller: _tabController,
+                tabs: [
+                  DriveOSKanbanTabItem(
+                    label: 'Customers',
+                    count: filteredCustomers.length,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _TabPill(
-                          label: 'Customers (${filteredCustomers.length})',
-                          icon: Icons.people_outline_rounded,
-                          selected: _activeTab == _DirectoryTab.customers,
-                          onTap: () => setState(
-                            () => _activeTab = _DirectoryTab.customers,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: _TabPill(
-                          label: 'Vehicles (${filteredVehicles.length})',
-                          icon: Icons.directions_car_outlined,
-                          selected: _activeTab == _DirectoryTab.vehicles,
-                          onTap: () => setState(
-                            () => _activeTab = _DirectoryTab.vehicles,
-                          ),
-                        ),
-                      ),
-                    ],
+                  DriveOSKanbanTabItem(
+                    label: 'Vehicles',
+                    count: filteredVehicles.length,
                   ),
-                ),
+                ],
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -729,32 +720,31 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
                 ),
               ),
             Expanded(
-              child: _isLoading
-                  ? const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          DriveOSSkeletonBox(height: 92),
-                          SizedBox(height: 12),
-                          DriveOSSkeletonBox(height: 92),
-                        ],
-                      ),
-                    )
-                  : _errorMessage != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          _errorMessage!,
-                          style: const TextStyle(
-                            color: DriveOSColors.severityCrimson,
+              child: DriveOSContentTransition(
+                child: _isLoading
+                    ? const DriveOSSkeletonCardList()
+                    : _errorMessage != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              color: DriveOSColors.severityCrimson,
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  : _activeTab == _DirectoryTab.customers
-                  ? _buildCustomersList(loc, filteredCustomers)
-                  : _buildVehiclesList(filteredVehicles),
+                      )
+                    : showVehiclesTab
+                    ? TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildCustomersList(loc, filteredCustomers),
+                          _buildVehiclesList(filteredVehicles),
+                        ],
+                      )
+                    : _buildCustomersList(loc, filteredCustomers),
+              ),
             ),
           ],
         ),
@@ -852,59 +842,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage> {
   }
 }
 
-class _TabPill extends StatelessWidget {
-  const _TabPill({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? DriveOSColors.primaryBlue : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected ? Colors.white : const Color(0xFF64748B),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : const Color(0xFF64748B),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _CustomerCard extends StatelessWidget {
   const _CustomerCard({
     required this.customer,
@@ -928,9 +865,23 @@ class _CustomerCard extends StatelessWidget {
 
     return DriveOSTactileCard(
       onTap: onTap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: DriveOSColors.borderSlate),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Container(
             width: 46,
             height: 46,
@@ -1025,6 +976,7 @@ class _CustomerCard extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -1044,9 +996,23 @@ class _VehicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return DriveOSTactileCard(
       onTap: onTap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: DriveOSColors.borderSlate),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: vehicle.imageUrl != null && vehicle.imageUrl!.isNotEmpty
@@ -1119,6 +1085,7 @@ class _VehicleCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
