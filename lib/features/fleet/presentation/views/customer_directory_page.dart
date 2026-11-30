@@ -70,7 +70,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
   late final GetVehicles? _getVehicles;
   late final CreateVehicle? _createVehicle;
   late final ManageVehicle? _manageVehicle;
-  late final ManageCustomerRegistrations? _manageRegistrations;
   late final SessionStorage? _sessionStorage;
   late final TabController _tabController;
 
@@ -81,8 +80,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
   String? _errorMessage;
   List<Customer> _customers = const [];
   List<Vehicle> _vehicles = const [];
-  Set<String> _branchCustomerIds = const {};
-  bool _filterByActiveBranch = false;
   String _query = '';
 
   void _handleTabChanged() {
@@ -113,11 +110,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
     _manageVehicle =
         widget.manageVehicle ??
         (getIt.isRegistered<ManageVehicle>() ? getIt<ManageVehicle>() : null);
-    _manageRegistrations =
-        widget.manageRegistrations ??
-        (getIt.isRegistered<ManageCustomerRegistrations>()
-            ? getIt<ManageCustomerRegistrations>()
-            : null);
     _sessionStorage =
         widget.sessionStorage ??
         (getIt.isRegistered<SessionStorage>() ? getIt<SessionStorage>() : null);
@@ -132,8 +124,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
     super.dispose();
   }
 
-  String get _activeBranchId => _sessionStorage?.activeBranchId ?? '';
-
   String get _activeBranchName => _sessionStorage?.activeBranchName ?? '';
 
   Future<void> _loadData() async {
@@ -142,36 +132,20 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
       _errorMessage = null;
     });
     try {
-      final branchId = _activeBranchId;
       final customersFuture = _getCustomers();
       final vehiclesFuture = _getVehicles != null
           ? _getVehicles().catchError((_) => <Vehicle>[])
           : Future.value(<Vehicle>[]);
-      final registrationsFuture =
-          _manageRegistrations != null && branchId.isNotEmpty
-          ? _manageRegistrations
-                .list(branchId: branchId)
-                .catchError((_) => <CustomerRegistration>[])
-          : Future.value(<CustomerRegistration>[]);
 
-      final results = await Future.wait([
-        customersFuture,
-        vehiclesFuture,
-        registrationsFuture,
-      ]);
+      final results = await Future.wait([customersFuture, vehiclesFuture]);
 
       final customers = results[0] as List<Customer>;
       final vehicles = results[1] as List<Vehicle>;
-      final registrations = results[2] as List<CustomerRegistration>;
 
       if (mounted) {
         setState(() {
           _customers = customers;
           _vehicles = vehicles;
-          _branchCustomerIds = registrations
-              .map((r) => r.customerId)
-              .where((id) => id.isNotEmpty)
-              .toSet();
           _isLoading = false;
         });
       }
@@ -188,11 +162,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
   List<Customer> get _filteredCustomers {
     final q = _query.trim().toLowerCase();
     return _customers.where((c) {
-      if (_filterByActiveBranch &&
-          _branchCustomerIds.isNotEmpty &&
-          !_branchCustomerIds.contains(c.id)) {
-        return false;
-      }
       if (q.isEmpty) return true;
       return c.fullName.toLowerCase().contains(q) ||
           c.docNumber.toLowerCase().contains(q) ||
@@ -204,11 +173,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
   List<Vehicle> get _filteredVehicles {
     final q = _query.trim().toLowerCase();
     return _vehicles.where((v) {
-      if (_filterByActiveBranch &&
-          _branchCustomerIds.isNotEmpty &&
-          !_branchCustomerIds.contains(v.customerId)) {
-        return false;
-      }
       if (q.isEmpty) return true;
       return v.plate.toLowerCase().contains(q) ||
           v.brand.toLowerCase().contains(q) ||
@@ -628,8 +592,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
     final filteredCustomers = _filteredCustomers;
     final filteredVehicles = _filteredVehicles;
     final showVehiclesTab = _getVehicles != null;
-    final showBranchFilter =
-        _activeBranchId.isNotEmpty && _branchCustomerIds.isNotEmpty;
 
     return Scaffold(
       backgroundColor: DriveOSColors.warmNeutral,
@@ -694,31 +656,6 @@ class _CustomerDirectoryPageState extends State<CustomerDirectoryPage>
                     ),
               ),
             ),
-            if (showBranchFilter)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      selected: !_filterByActiveBranch,
-                      label: const Text('All workshop'),
-                      onSelected: (_) =>
-                          setState(() => _filterByActiveBranch = false),
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      selected: _filterByActiveBranch,
-                      label: Text(
-                        _activeBranchName.isNotEmpty
-                            ? _activeBranchName
-                            : 'Active branch',
-                      ),
-                      onSelected: (_) =>
-                          setState(() => _filterByActiveBranch = true),
-                    ),
-                  ],
-                ),
-              ),
             Expanded(
               child: DriveOSContentTransition(
                 child: _isLoading
