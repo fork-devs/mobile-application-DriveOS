@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
@@ -608,6 +609,32 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                 ],
                               ),
                             ),
+                            if (!widget.readOnly) ...[
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed: () => context.go('/billing'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: DriveOSColors.primaryBlue,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    minimumSize: const Size.fromHeight(48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.receipt_long_rounded),
+                                  label: const Text(
+                                    'Proceed to Billing',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                           if (vm.evidences.isNotEmpty) ...[
                             const SizedBox(height: 20),
@@ -1532,99 +1559,106 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        'Total: S/ ${moneyFmt.format(task.totalAmount)}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: DriveOSColors.primaryBlue,
-                        ),
-                      ),
-                      if (task.startedAt != null) ...[
-                        const SizedBox(width: 12),
-                        Text(
-                          'Started: ${dateFmt.format(task.startedAt!.toLocal())}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
+                  const SizedBox(height: 12),
+                  // Grouped Metadata Card (Mechanic + Timestamps)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: DriveOSColors.warmNeutral,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: DriveOSColors.borderSlate),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _TaskMetaRow(
+                          icon: Icons.engineering_outlined,
+                          label: 'Mechanic',
+                          value: widget.viewModel.resolveMechanicLabel(
+                            task.assignedMechanicId,
                           ),
                         ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Mechanic assignment
-                  const Text(
-                    'Assigned Mechanic',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: DriveOSColors.graphiteText,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  if (!widget.readOnly && widget.viewModel.mechanics.isNotEmpty)
-                    DropdownButtonFormField<String>(
-                      initialValue: widget.viewModel.mechanics.any(
-                        (m) => m.employeeId == task.assignedMechanicId,
-                      )
-                          ? task.assignedMechanicId
-                          : null,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        hintText: 'Select mechanic',
-                        prefixIcon: Icon(Icons.engineering_outlined),
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                      items: widget.viewModel.mechanics
-                          .map(
-                            (m) => DropdownMenuItem<String>(
-                              value: m.employeeId,
-                              child: Text(
-                                '${m.specialityName} (${m.role})',
-                                overflow: TextOverflow.ellipsis,
+                        if (task.createdAt != null) ...[
+                          const SizedBox(height: 8),
+                          _TaskMetaRow(
+                            icon: Icons.schedule_rounded,
+                            label: 'Created',
+                            value: dateFmt.format(task.createdAt!.toLocal()),
+                          ),
+                        ],
+                        if (task.startedAt != null) ...[
+                          const SizedBox(height: 8),
+                          _TaskMetaRow(
+                            icon: Icons.play_circle_outline_rounded,
+                            label: 'Started',
+                            value: dateFmt.format(task.startedAt!.toLocal()),
+                          ),
+                        ],
+                        if (task.completedAt != null) ...[
+                          const SizedBox(height: 8),
+                          _TaskMetaRow(
+                            icon: Icons.check_circle_outline_rounded,
+                            label: 'Completed',
+                            value: dateFmt.format(task.completedAt!.toLocal()),
+                          ),
+                        ],
+                        if (!widget.readOnly &&
+                            widget.viewModel.mechanics.isNotEmpty) ...[
+                          const Divider(height: 18),
+                          DropdownButtonFormField<String>(
+                            initialValue: widget.viewModel.mechanics.any(
+                              (m) => m.employeeId == task.assignedMechanicId,
+                            )
+                                ? task.assignedMechanicId
+                                : null,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              hintText: 'Assign / change mechanic',
+                              prefixIcon: Icon(Icons.engineering_outlined),
+                              border: OutlineInputBorder(),
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
                               ),
                             ),
-                          )
-                          .toList(),
-                      onChanged: _isBusy
-                          ? null
-                          : (mechanicId) async {
-                              if (mechanicId == null) return;
-                              setState(() => _isBusy = true);
-                              final ok = await widget.viewModel.assignMechanic(
-                                task.id,
-                                mechanicId,
-                              );
-                              if (!mounted) return;
-                              setState(() => _isBusy = false);
-                              if (!ok && context.mounted) {
-                                DriveOSToast.show(
-                                  context,
-                                  widget.viewModel.errorMessage ??
-                                      'Could not assign mechanic',
-                                  type: DriveOSToastType.error,
-                                );
-                              }
-                            },
-                    )
-                  else
-                    Text(
-                      widget.viewModel.resolveMechanicLabel(
-                        task.assignedMechanicId,
-                      ),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF475569),
-                      ),
+                            items: widget.viewModel.mechanics
+                                .map(
+                                  (m) => DropdownMenuItem<String>(
+                                    value: m.employeeId,
+                                    child: Text(
+                                      widget.viewModel.resolveMechanicLabel(
+                                        m.employeeId,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: _isBusy
+                                ? null
+                                : (mechanicId) async {
+                                    if (mechanicId == null) return;
+                                    setState(() => _isBusy = true);
+                                    final ok = await widget.viewModel
+                                        .assignMechanic(task.id, mechanicId);
+                                    if (!mounted) return;
+                                    setState(() => _isBusy = false);
+                                    if (!ok && context.mounted) {
+                                      DriveOSToast.show(
+                                        context,
+                                        widget.viewModel.errorMessage ??
+                                            'Could not assign mechanic',
+                                        type: DriveOSToastType.error,
+                                      );
+                                    }
+                                  },
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
                   const SizedBox(height: 18),
                   // Spare parts section
                   Row(
@@ -2125,6 +2159,49 @@ class _SparePartThumb extends StatelessWidget {
       color: DriveOSColors.primaryBlue,
     ),
   );
+}
+
+class _TaskMetaRow extends StatelessWidget {
+  const _TaskMetaRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: const Color(0xFF64748B)),
+        const SizedBox(width: 8),
+        Text(
+          '$label:',
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: DriveOSColors.graphiteText,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _AddTaskSheetContent extends StatefulWidget {
