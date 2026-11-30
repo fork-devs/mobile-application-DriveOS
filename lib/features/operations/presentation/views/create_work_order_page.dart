@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
+import 'package:mobile_application_driveos/core/network/api_client.dart';
+import 'package:mobile_application_driveos/core/network/api_constants.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
@@ -30,7 +32,6 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
   final _formKey = GlobalKey<FormState>();
   final _customerController = TextEditingController();
   final _vehicleController = TextEditingController();
-  final _mechanicController = TextEditingController();
   final _titleController = TextEditingController();
   final _concernController = TextEditingController();
   final _diagnosisController = TextEditingController();
@@ -39,6 +40,7 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
   List<Customer> _customers = const [];
   List<Vehicle> _vehicles = const [];
   List<EmployeeRegistration> _mechanics = const [];
+  Map<String, String> _mechanicNames = const {};
   String? _selectedCustomerId;
   String? _selectedVehicleId;
   String? _selectedMechanicId;
@@ -65,9 +67,12 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
       final vehiclesFuture = hasVehicles
           ? getIt<GetVehicles>()().catchError((_) => <Vehicle>[])
           : Future.value(<Vehicle>[]);
-      final mechanicsFuture = hasEmployees && branchId.isNotEmpty
+      final mechanicsFuture = hasEmployees
           ? getIt<ManageEmployeeRegistrations>()
-              .list(branchId: branchId, status: 'APPROVED')
+              .list(
+                branchId: branchId.isNotEmpty ? branchId : null,
+                status: 'APPROVED',
+              )
               .catchError((_) => <EmployeeRegistration>[])
           : Future.value(<EmployeeRegistration>[]);
 
@@ -79,7 +84,14 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
       if (!mounted) return;
       final customers = results[0] as List<Customer>;
       final vehicles = results[1] as List<Vehicle>;
-      final mechanics = results[2] as List<EmployeeRegistration>;
+      final allMechanics = results[2] as List<EmployeeRegistration>;
+      final techs = allMechanics.where((m) {
+        final role = m.role.toUpperCase();
+        return role == 'TECHNICIAN' || role == 'MECANICO';
+      }).toList();
+      final mechanics = techs.isNotEmpty ? techs : allMechanics;
+      final mechanicNames = await _resolveTechnicianNames(mechanics);
+      if (!mounted) return;
 
       final firstCustomerId =
           customers.isNotEmpty ? customers.first.id : null;
@@ -91,6 +103,7 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
         _customers = customers;
         _vehicles = vehicles;
         _mechanics = mechanics;
+        _mechanicNames = mechanicNames;
         _selectedCustomerId = firstCustomerId;
         _selectedVehicleId = matchingVehicles.isNotEmpty
             ? matchingVehicles.first.id
@@ -104,6 +117,47 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
     }
   }
 
+  Future<Map<String, String>> _resolveTechnicianNames(
+    List<EmployeeRegistration> mechanics,
+  ) async {
+    if (mechanics.isEmpty || !getIt.isRegistered<ApiClient>()) {
+      return const {};
+    }
+    final client = getIt<ApiClient>();
+    final resolved = <String, String>{};
+    await Future.wait(
+      mechanics.map((m) async {
+        if (m.employeeId.isEmpty) return;
+        try {
+          final raw = await client.get(ApiConstants.employeeById(m.employeeId));
+          if (raw is Map<String, dynamic>) {
+            final first = raw['firstName']?.toString().trim() ?? '';
+            final last = raw['lastName']?.toString().trim() ?? '';
+            final full = '$first $last'.trim();
+            if (full.isNotEmpty) {
+              resolved[m.employeeId] = full;
+            }
+          }
+        } catch (_) {
+          // Keep speciality fallback if individual employee lookup fails.
+        }
+      }),
+    );
+    return resolved;
+  }
+
+  String _technicianLabel(EmployeeRegistration m) {
+    final name = _mechanicNames[m.employeeId];
+    if (name != null && name.isNotEmpty) {
+      return m.specialityName.isNotEmpty
+          ? '$name · ${m.specialityName}'
+          : name;
+    }
+    return m.specialityName.isNotEmpty
+        ? '${m.specialityName} (${m.role})'
+        : m.role;
+  }
+
   List<Vehicle> get _vehiclesForSelectedCustomer {
     if (_selectedCustomerId == null || _customers.isEmpty) return _vehicles;
     final filtered =
@@ -115,7 +169,6 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
   void dispose() {
     _customerController.dispose();
     _vehicleController.dispose();
-    _mechanicController.dispose();
     _titleController.dispose();
     _concernController.dispose();
     _diagnosisController.dispose();
@@ -131,11 +184,7 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
     final vehicleId = _vehicles.isNotEmpty
         ? (_selectedVehicleId ?? '')
         : _vehicleController.text.trim();
-    final mechanic = _mechanics.isNotEmpty
-        ? _selectedMechanicId
-        : (_mechanicController.text.trim().isEmpty
-            ? null
-            : _mechanicController.text.trim());
+    final mechanic = _selectedMechanicId;
     final mileageRaw = _mileageController.text.trim();
     final mileageIn = mileageRaw.isEmpty ? null : int.tryParse(mileageRaw);
 
@@ -275,7 +324,7 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
                       decoration: authInputDecoration(
                         hintText: 'Unassigned (Optional)',
                         prefixIcon: Icons.engineering_outlined,
-                      ).copyWith(labelText: 'Lead Mechanic (Optional)'),
+                      ).copyWith(labelText: 'Lead Technician (Optional)'),
                       items: [
                         const DropdownMenuItem<String?>(
                           value: null,
@@ -285,7 +334,7 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
                           (m) => DropdownMenuItem<String?>(
                             value: m.employeeId,
                             child: Text(
-                              '${m.specialityName} (${m.role})',
+                              _technicianLabel(m),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -295,13 +344,36 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
                         setState(() => _selectedMechanicId = value);
                       },
                     )
-                  else
-                    TextFormField(
-                      controller: _mechanicController,
-                      decoration: authInputDecoration(
-                        hintText: 'Mechanic ID (optional)',
-                        prefixIcon: Icons.engineering_outlined,
-                      ).copyWith(labelText: 'Mechanic ID (optional)'),
+                  else if (!_isCatalogLoading)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: DriveOSColors.borderSlate),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.engineering_outlined,
+                            size: 18,
+                            color: Color(0xFF64748B),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'No approved technicians in this branch yet. You can assign one later on each task.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   const SizedBox(height: 14),
                   TextFormField(
