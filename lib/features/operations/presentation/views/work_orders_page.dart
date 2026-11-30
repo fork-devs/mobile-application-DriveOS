@@ -318,6 +318,28 @@ class _WorkOrderCard extends StatelessWidget {
     };
   }
 
+  static String _statusLabel(String status) {
+    return switch (status.toUpperCase()) {
+      'OPEN' => 'Open',
+      'RECEIVED' => 'Received',
+      'IN_DIAGNOSIS' || 'DIAGNOSIS' => 'In Diagnosis',
+      'QUOTED' => 'Quoted',
+      'APPROVED' => 'Approved',
+      'IN_PROGRESS' => 'In Progress',
+      'IN_QUALITY_CONTROL' => 'Quality Control',
+      'READY' => 'Ready',
+      'COMPLETED' => 'Completed',
+      'CLOSED' => 'Closed',
+      'CANCELED' || 'CANCELLED' => 'Canceled',
+      'REJECTED' => 'Rejected',
+      _ => status
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final statusColor = _statusColor(order.status);
@@ -404,7 +426,7 @@ class _WorkOrderCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    order.status,
+                    _statusLabel(order.status),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
