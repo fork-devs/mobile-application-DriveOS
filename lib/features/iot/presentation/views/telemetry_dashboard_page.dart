@@ -356,6 +356,8 @@ class _TelemetryChip extends StatelessWidget {
   }
 }
 
+enum _Obd2IdentifierType { serial, mac, imei }
+
 class _RegisterDeviceSheetContent extends StatefulWidget {
   const _RegisterDeviceSheetContent({required this.viewModel});
 
@@ -368,9 +370,7 @@ class _RegisterDeviceSheetContent extends StatefulWidget {
 
 class _RegisterDeviceSheetContentState
     extends State<_RegisterDeviceSheetContent> {
-  final _serialController = TextEditingController();
-  final _macController = TextEditingController();
-  final _imeiController = TextEditingController();
+  final _identifierController = TextEditingController();
   final _vehicleIdController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -380,6 +380,7 @@ class _RegisterDeviceSheetContentState
   late final _fleetVehicles = widget.viewModel.fleetVehicles;
 
   bool _linkMode = false;
+  _Obd2IdentifierType _identifierType = _Obd2IdentifierType.serial;
   late String? _selectedDeviceId =
       _availableDevices.isNotEmpty ? _availableDevices.first.id : null;
   late String? _selectedVehicleId =
@@ -388,9 +389,7 @@ class _RegisterDeviceSheetContentState
 
   @override
   void dispose() {
-    _serialController.dispose();
-    _macController.dispose();
-    _imeiController.dispose();
+    _identifierController.dispose();
     _vehicleIdController.dispose();
     super.dispose();
   }
@@ -400,6 +399,7 @@ class _RegisterDeviceSheetContentState
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
 
+    final value = _identifierController.text.trim();
     final resolvedVehicleId = _fleetVehicles.isNotEmpty
         ? (_selectedVehicleId ?? '')
         : _vehicleIdController.text.trim();
@@ -409,9 +409,11 @@ class _RegisterDeviceSheetContentState
             vehicleId: resolvedVehicleId,
           )
         : await widget.viewModel.registerDevice(
-            macAddress: _macController.text,
-            serialNumber: _serialController.text,
-            imei: _imeiController.text,
+            serialNumber:
+                _identifierType == _Obd2IdentifierType.serial ? value : null,
+            macAddress:
+                _identifierType == _Obd2IdentifierType.mac ? value : null,
+            imei: _identifierType == _Obd2IdentifierType.imei ? value : null,
           );
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -494,39 +496,70 @@ class _RegisterDeviceSheetContentState
               ],
               const SizedBox(height: 14),
               if (!_linkMode) ...[
-                TextFormField(
-                  controller: _serialController,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: authInputDecoration(
-                    hintText: 'SN-OBD-2026-001',
-                    prefixIcon: Icons.qr_code_rounded,
-                  ).copyWith(labelText: 'Serial Number (iOS / QR)'),
+                const Text(
+                  'Choose one identifier for your OBD2 device:',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _macController,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: authInputDecoration(
-                    hintText: 'AA:BB:CC:11:22:33',
-                    prefixIcon: Icons.bluetooth_searching_rounded,
-                  ).copyWith(labelText: 'MAC Address (Bluetooth)'),
-                  validator: (_) {
-                    final hasAny = _serialController.text.trim().isNotEmpty ||
-                        _macController.text.trim().isNotEmpty ||
-                        _imeiController.text.trim().isNotEmpty;
-                    return hasAny
-                        ? null
-                        : 'Provide Serial Number, MAC Address, or IMEI';
+                const SizedBox(height: 8),
+                SegmentedButton<_Obd2IdentifierType>(
+                  segments: const [
+                    ButtonSegment<_Obd2IdentifierType>(
+                      value: _Obd2IdentifierType.serial,
+                      icon: Icon(Icons.qr_code_rounded, size: 15),
+                      label: Text('Serial'),
+                    ),
+                    ButtonSegment<_Obd2IdentifierType>(
+                      value: _Obd2IdentifierType.mac,
+                      icon: Icon(Icons.bluetooth_rounded, size: 15),
+                      label: Text('MAC'),
+                    ),
+                    ButtonSegment<_Obd2IdentifierType>(
+                      value: _Obd2IdentifierType.imei,
+                      icon: Icon(Icons.sim_card_outlined, size: 15),
+                      label: Text('IMEI'),
+                    ),
+                  ],
+                  selected: {_identifierType},
+                  onSelectionChanged: (selection) {
+                    setState(() {
+                      _identifierType = selection.first;
+                      _identifierController.clear();
+                    });
                   },
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: _imeiController,
-                  keyboardType: TextInputType.number,
+                  key: ValueKey(_identifierType),
+                  controller: _identifierController,
+                  keyboardType: _identifierType == _Obd2IdentifierType.imei
+                      ? TextInputType.number
+                      : TextInputType.text,
+                  textCapitalization: TextCapitalization.characters,
                   decoration: authInputDecoration(
-                    hintText: '15-digit IMEI (Cellular)',
-                    prefixIcon: Icons.sim_card_outlined,
-                  ).copyWith(labelText: 'IMEI (Optional)'),
+                    hintText: switch (_identifierType) {
+                      _Obd2IdentifierType.serial => 'SN-OBD-2026-001',
+                      _Obd2IdentifierType.mac => 'AA:BB:CC:11:22:33',
+                      _Obd2IdentifierType.imei => '352094081234567',
+                    },
+                    prefixIcon: switch (_identifierType) {
+                      _Obd2IdentifierType.serial => Icons.qr_code_rounded,
+                      _Obd2IdentifierType.mac =>
+                        Icons.bluetooth_searching_rounded,
+                      _Obd2IdentifierType.imei => Icons.sim_card_outlined,
+                    },
+                  ).copyWith(
+                    labelText: switch (_identifierType) {
+                      _Obd2IdentifierType.serial => 'Serial Number',
+                      _Obd2IdentifierType.mac => 'MAC Address',
+                      _Obd2IdentifierType.imei => 'IMEI (15 digits)',
+                    },
+                  ),
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Required' : null,
                 ),
               ] else ...[
                 DropdownButtonFormField<String>(
