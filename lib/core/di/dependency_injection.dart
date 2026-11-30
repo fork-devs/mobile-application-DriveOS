@@ -723,6 +723,8 @@ void setupDependencies() {
         manageWorkOrders: getIt<ManageWorkOrders>(),
         manageTasks: getIt<ManageWorkOrderTasks>(),
         manageEvidences: getIt<ManageEvidencesAndSupplements>(),
+        getVehicles: getIt<GetVehicles>(),
+        getCustomers: getIt<GetCustomers>(),
       ),
     );
   }
