@@ -221,6 +221,12 @@ class VehicleDto {
   /// Creation timestamp.
   final DateTime? createdAt;
 
+  /// Optional owner customer full name.
+  final String? customerName;
+
+  /// Optional owner customer phone number.
+  final String? customerPhone;
+
   /// Creates a [VehicleDto].
   const VehicleDto({
     required this.id,
@@ -235,6 +241,8 @@ class VehicleDto {
     required this.status,
     this.imageUrl,
     this.createdAt,
+    this.customerName,
+    this.customerPhone,
   });
 
   /// Deserializes [json] using Dart 3 map pattern matching.
@@ -260,6 +268,8 @@ class VehicleDto {
         createdAt: json['createdAt'] != null
             ? DateTime.tryParse(json['createdAt'].toString())
             : null,
+        customerName: json['customerName']?.toString(),
+        customerPhone: json['customerPhone']?.toString(),
       );
     }
     throw const FormatException('Invalid or incomplete Vehicle JSON.');
@@ -279,6 +289,8 @@ class VehicleDto {
         status: status,
         imageUrl: imageUrl,
         createdAt: createdAt,
+        customerName: customerName,
+        customerPhone: customerPhone,
       );
 }
 
