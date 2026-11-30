@@ -10,6 +10,23 @@ class _FakeFleetRepository implements FleetRepository {
   bool createCustomerCalled = false;
 
   @override
+  Future<List<Vehicle>> getVehicles() async => const [
+        Vehicle(
+          id: 'v-1',
+          tenantId: 't-1',
+          customerId: 'c-1',
+          plate: 'ABC-123',
+          brand: 'Toyota',
+          model: 'Corolla',
+          year: 2022,
+          vin: '1NXBR32E85Z123456',
+          validationStatus: 'VALIDATED',
+          status: 'ACTIVE',
+          customerName: 'Maria Gomez',
+        ),
+      ];
+
+  @override
   Future<List<Customer>> getCustomers() async => const [
         Customer(
           id: 'c-1',
@@ -84,25 +101,37 @@ void main() {
         CustomerDirectoryPage(
           getCustomers: GetCustomers(repo),
           createCustomer: CreateCustomer(repo),
+          getVehicles: GetVehicles(repo),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Maria Gomez'), findsOneWidget);
+    expect(find.text('maria@example.com'), findsOneWidget);
     expect(find.text('Carlos Perez'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '76543210');
+    await tester.enterText(find.byType(TextField).first, '76543210');
     await tester.pumpAndSettle();
 
     expect(find.text('Maria Gomez'), findsOneWidget);
     expect(find.text('Carlos Perez'), findsNothing);
 
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Vehicles (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('ABC-123'), findsOneWidget);
+
+    await tester.tap(find.text('Customers (2)'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Add customer'));
     await tester.pumpAndSettle();
 
     final formFields = find.descendant(
-      of: find.byType(AlertDialog),
+      of: find.byType(BottomSheet),
       matching: find.byType(TextFormField),
     );
     await tester.enterText(formFields.at(0), 'Lucia Torres');
