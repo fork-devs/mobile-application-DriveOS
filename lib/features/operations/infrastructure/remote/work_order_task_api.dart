@@ -14,7 +14,7 @@ class WorkOrderTaskApi {
     final response = await _apiClient.get(
       ApiConstants.workOrderTasks(workOrderId),
     );
-    final list = response as List<dynamic>;
+    final list = response is List<dynamic> ? response : const <dynamic>[];
     return list
         .map((item) => WorkOrderTaskDto.fromJson(item as Map<String, dynamic>))
         .toList();

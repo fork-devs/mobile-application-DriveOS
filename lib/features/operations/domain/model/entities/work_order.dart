@@ -69,6 +69,18 @@ class WorkOrder {
   /// Initial or updated diagnosis description.
   final String? diagnosis;
 
+  /// Optional linked appointment identifier.
+  final String? appointmentId;
+
+  /// Optional intake mileage in kilometers.
+  final int? mileageIn;
+
+  /// Entry inspection image URLs captured on intake.
+  final List<String> entryInspectionImages;
+
+  /// Total monetary amount computed by the backend, if returned.
+  final double? totalAmount;
+
   /// Timestamp when the work order was opened.
   final DateTime? openedAt;
 
@@ -92,6 +104,10 @@ class WorkOrder {
     this.branchId,
     this.mechanicId,
     this.diagnosis,
+    this.appointmentId,
+    this.mileageIn,
+    this.entryInspectionImages = const [],
+    this.totalAmount,
     this.openedAt,
     this.closedAt,
     this.items = const [],

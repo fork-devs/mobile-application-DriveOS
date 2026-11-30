@@ -23,6 +23,9 @@ class OperationsRepositoryImpl implements OperationsRepository {
     required String branchId,
     String? mechanicId,
     required String diagnosis,
+    String? appointmentId,
+    int? mileageIn,
+    List<String> entryInspectionImages = const [],
   }) async {
     final dto = await _workOrderApi.openWorkOrder(
       customerId: customerId,
@@ -30,13 +33,24 @@ class OperationsRepositoryImpl implements OperationsRepository {
       branchId: branchId,
       mechanicId: mechanicId,
       diagnosis: diagnosis,
+      appointmentId: appointmentId,
+      mileageIn: mileageIn,
+      entryInspectionImages: entryInspectionImages,
     );
     return dto.toDomain();
   }
 
   @override
-  Future<List<WorkOrder>> getWorkOrders({String? status}) async {
-    final dtos = await _workOrderApi.getWorkOrders(status: status);
+  Future<List<WorkOrder>> getWorkOrders({
+    String? status,
+    String? branchId,
+    String? vehicleId,
+  }) async {
+    final dtos = await _workOrderApi.getWorkOrders(
+      status: status,
+      branchId: branchId,
+      vehicleId: vehicleId,
+    );
     return dtos.map((dto) => dto.toDomain()).toList();
   }
 

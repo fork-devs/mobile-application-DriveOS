@@ -117,6 +117,18 @@ class WorkOrderDto {
   /// Diagnosis text.
   final String? diagnosis;
 
+  /// Optional linked appointment identifier.
+  final String? appointmentId;
+
+  /// Optional intake mileage in kilometers.
+  final int? mileageIn;
+
+  /// Entry inspection image URLs.
+  final List<String> entryInspectionImages;
+
+  /// Total monetary amount, if returned.
+  final double? totalAmount;
+
   /// Opened timestamp.
   final DateTime? openedAt;
 
@@ -140,6 +152,10 @@ class WorkOrderDto {
     this.branchId,
     this.mechanicId,
     this.diagnosis,
+    this.appointmentId,
+    this.mileageIn,
+    this.entryInspectionImages = const [],
+    this.totalAmount,
     this.openedAt,
     this.closedAt,
     this.items = const [],
@@ -169,6 +185,11 @@ class WorkOrderDto {
                 .toList()
           : const <WorkOrderHistoryEntryDto>[];
 
+      final rawImages = json['entryInspectionImages'];
+      final entryInspectionImages = rawImages is List
+          ? rawImages.map((e) => e.toString()).toList()
+          : const <String>[];
+
       return WorkOrderDto(
         orderId: orderId,
         number: number,
@@ -179,6 +200,10 @@ class WorkOrderDto {
         branchId: json['branchId']?.toString(),
         mechanicId: json['mechanicId']?.toString(),
         diagnosis: json['diagnosis']?.toString(),
+        appointmentId: json['appointmentId']?.toString(),
+        mileageIn: (json['mileageIn'] as num?)?.toInt(),
+        entryInspectionImages: entryInspectionImages,
+        totalAmount: (json['totalAmount'] as num?)?.toDouble(),
         openedAt: json['openedAt'] != null
             ? DateTime.tryParse(json['openedAt'].toString())
             : null,
@@ -203,6 +228,10 @@ class WorkOrderDto {
         branchId: branchId,
         mechanicId: mechanicId,
         diagnosis: diagnosis,
+        appointmentId: appointmentId,
+        mileageIn: mileageIn,
+        entryInspectionImages: entryInspectionImages,
+        totalAmount: totalAmount,
         openedAt: openedAt,
         closedAt: closedAt,
         items: items.map((item) => item.toDomain()).toList(),

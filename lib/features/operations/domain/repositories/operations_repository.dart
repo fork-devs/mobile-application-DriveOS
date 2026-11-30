@@ -12,10 +12,18 @@ abstract interface class OperationsRepository {
     required String branchId,
     String? mechanicId,
     required String diagnosis,
+    String? appointmentId,
+    int? mileageIn,
+    List<String> entryInspectionImages = const [],
   });
 
-  /// Lists work orders in the tenant, optionally filtered by [status].
-  Future<List<WorkOrder>> getWorkOrders({String? status});
+  /// Lists work orders in the tenant, optionally filtered by [status],
+  /// [branchId], and [vehicleId].
+  Future<List<WorkOrder>> getWorkOrders({
+    String? status,
+    String? branchId,
+    String? vehicleId,
+  });
 
   /// Lists work orders belonging to the authenticated customer (`/me`).
   Future<List<WorkOrder>> getMyWorkOrders();
