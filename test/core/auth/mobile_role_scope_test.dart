@@ -57,6 +57,20 @@ void main() {
         roles: ['TECHNICIAN'],
       );
       expect(
+        RoleRouter.resolveInitialRoute(storage),
+        '/main',
+      );
+
+      await storage.saveSession(
+        accessToken: 'acc-admin',
+        refreshToken: 'ref-admin',
+        userId: 'u-admin',
+        tenantId: 't-1',
+        email: 'admin@driveos.pe',
+        fullName: 'Admin User',
+        roles: ['WORKSHOP_ADMIN'],
+      );
+      expect(
         RoleRouter.resolveInitialRoute(storage, preferActiveBranch: true),
         '/branches',
       );

@@ -58,7 +58,8 @@ class RoleRouter {
 
     return switch (scope) {
       MobileRoleScope.customer => '/customer',
-      MobileRoleScope.technician || MobileRoleScope.workshopAdmin =>
+      MobileRoleScope.technician => '/main',
+      MobileRoleScope.workshopAdmin =>
         (preferActiveBranch && sessionStorage.hasActiveBranch)
             ? '/main'
             : '/branches',
