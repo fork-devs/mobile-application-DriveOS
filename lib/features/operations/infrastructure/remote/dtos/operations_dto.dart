@@ -18,9 +18,11 @@ class WorkOrderItemDto {
     required this.laborPrice,
   });
 
-  /// Deserializes [json] using Dart 3 map pattern matching.
+  /// Deserializes [json] with resilient field matching.
   factory WorkOrderItemDto.fromJson(Map<String, dynamic> json) {
-    if (json case {'sparePartId': final String sparePartId}) {
+    final sparePartId =
+        (json['sparePartId'] ?? json['productId'] ?? json['id'])?.toString();
+    if (sparePartId != null && sparePartId.isNotEmpty) {
       return WorkOrderItemDto(
         sparePartId: sparePartId,
         quantity: (json['quantity'] as num?)?.toInt() ?? 1,
@@ -60,18 +62,18 @@ class WorkOrderHistoryEntryDto {
     required this.changedAt,
   });
 
-  /// Deserializes [json] using Dart 3 map pattern matching.
+  /// Deserializes [json] with resilient field matching.
   factory WorkOrderHistoryEntryDto.fromJson(Map<String, dynamic> json) {
-    if (json case {
-      'from': final String from,
-      'to': final String to,
-      'changedAt': final String changedAtRaw,
-    }) {
+    final to = json['to']?.toString();
+    if (to != null && to.isNotEmpty) {
+      final changedAtRaw = json['changedAt']?.toString();
       return WorkOrderHistoryEntryDto(
-        from: from,
+        from: json['from']?.toString() ?? '',
         to: to,
         changedBy: json['changedBy']?.toString() ?? '',
-        changedAt: DateTime.tryParse(changedAtRaw) ?? DateTime.now(),
+        changedAt: changedAtRaw != null
+            ? (DateTime.tryParse(changedAtRaw) ?? DateTime.now())
+            : DateTime.now(),
       );
     }
     throw const FormatException(
@@ -162,13 +164,14 @@ class WorkOrderDto {
     this.history = const [],
   });
 
-  /// Deserializes [json] using Dart 3 map pattern matching.
+  /// Deserializes [json] with resilient field matching.
   factory WorkOrderDto.fromJson(Map<String, dynamic> json) {
-    if (json case {
-      'orderId': final String orderId,
-      'number': final String number,
-      'status': final String status,
-    }) {
+    final orderId = (json['orderId'] ?? json['id'])?.toString();
+    if (orderId != null && orderId.isNotEmpty) {
+      final number =
+          (json['number'] ?? json['formattedNumber'])?.toString() ??
+          'WO-${orderId.length >= 6 ? orderId.substring(0, 6) : orderId}';
+      final status = json['status']?.toString() ?? 'OPEN';
       final rawItems = json['items'];
       final items = rawItems is List
           ? rawItems
@@ -199,14 +202,16 @@ class WorkOrderDto {
         vehicleId: json['vehicleId']?.toString(),
         branchId: json['branchId']?.toString(),
         mechanicId: json['mechanicId']?.toString(),
-        diagnosis: json['diagnosis']?.toString(),
+        diagnosis: (json['diagnosis'] ?? json['diagnosticSummary'])?.toString(),
         appointmentId: json['appointmentId']?.toString(),
         mileageIn: (json['mileageIn'] as num?)?.toInt(),
         entryInspectionImages: entryInspectionImages,
         totalAmount: (json['totalAmount'] as num?)?.toDouble(),
         openedAt: json['openedAt'] != null
             ? DateTime.tryParse(json['openedAt'].toString())
-            : null,
+            : (json['createdAt'] != null
+                ? DateTime.tryParse(json['createdAt'].toString())
+                : null),
         closedAt: json['closedAt'] != null
             ? DateTime.tryParse(json['closedAt'].toString())
             : null,
@@ -412,13 +417,12 @@ class WorkOrderTaskDto {
     this.createdAt,
   });
 
-  /// Deserializes [json] using Dart 3 map pattern matching.
+  /// Deserializes [json] with resilient field matching.
   factory WorkOrderTaskDto.fromJson(Map<String, dynamic> json) {
-    if (json case {
-      'id': final String id,
-      'workOrderId': final String workOrderId,
-      'serviceId': final String serviceId,
-    }) {
+    final id = json['id']?.toString();
+    if (id != null && id.isNotEmpty) {
+      final workOrderId = json['workOrderId']?.toString() ?? '';
+      final serviceId = json['serviceId']?.toString() ?? '';
       final rawImages = json['evidenceImages'];
       final images = rawImages is List
           ? rawImages.map((img) => img.toString()).toList()
@@ -447,7 +451,10 @@ class WorkOrderTaskDto {
             ? DateTime.tryParse(json['completedAt'].toString())
             : null,
         products: products,
-        totalAmount: (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
+        totalAmount:
+            (json['totalAmount'] as num?)?.toDouble() ??
+            (json['price'] as num?)?.toDouble() ??
+            0.0,
         createdAt: json['createdAt'] != null
             ? DateTime.tryParse(json['createdAt'].toString())
             : null,
