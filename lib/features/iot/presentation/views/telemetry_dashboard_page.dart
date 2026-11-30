@@ -110,22 +110,6 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
   }
 
   Future<void> _showRegisterDeviceSheet() async {
-    final serialController = TextEditingController();
-    final macController = TextEditingController();
-    final imeiController = TextEditingController();
-    final vehicleIdController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    final availableDevices = _viewModel.devices
-        .where((d) => d.status.toUpperCase() == 'AVAILABLE')
-        .toList();
-    final fleetVehicles = _viewModel.fleetVehicles;
-    var linkMode = false;
-    var selectedDeviceId =
-        availableDevices.isNotEmpty ? availableDevices.first.id : null;
-    var selectedVehicleId =
-        fleetVehicles.isNotEmpty ? fleetVehicles.first.id : null;
-    var isSaving = false;
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -133,228 +117,8 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (context, setModalState) {
-          final loc = AppLocalizations.of(context);
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              20,
-              20,
-              MediaQuery.of(context).viewInsets.bottom + 24,
-            ),
-            child: Form(
-              key: formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                loc.translate('register_obd2'),
-                                style: const TextStyle(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w800,
-                                  color: DriveOSColors.graphiteText,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                linkMode
-                                    ? 'Link available dongle to vehicle'
-                                    : 'Add OBD2 hardware to active branch',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: DriveOSColors.primaryBlue,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.of(sheetCtx).pop(),
-                        ),
-                      ],
-                    ),
-                    if (availableDevices.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      SegmentedButton<bool>(
-                        segments: const [
-                          ButtonSegment<bool>(
-                            value: false,
-                            icon: Icon(Icons.bluetooth_rounded, size: 16),
-                            label: Text('New Dongle'),
-                          ),
-                          ButtonSegment<bool>(
-                            value: true,
-                            icon: Icon(Icons.link_rounded, size: 16),
-                            label: Text('Link Vehicle'),
-                          ),
-                        ],
-                        selected: {linkMode},
-                        onSelectionChanged: (selection) {
-                          setModalState(() => linkMode = selection.first);
-                        },
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    if (!linkMode) ...[
-                      TextFormField(
-                        controller: serialController,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: authInputDecoration(
-                          hintText: 'SN-OBD-2026-001',
-                          prefixIcon: Icons.qr_code_rounded,
-                        ).copyWith(labelText: 'Serial Number (iOS / QR)'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: macController,
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: authInputDecoration(
-                          hintText: 'AA:BB:CC:11:22:33',
-                          prefixIcon: Icons.bluetooth_searching_rounded,
-                        ).copyWith(labelText: 'MAC Address (Bluetooth)'),
-                        validator: (_) {
-                          final hasAny = serialController.text.trim().isNotEmpty ||
-                              macController.text.trim().isNotEmpty ||
-                              imeiController.text.trim().isNotEmpty;
-                          return hasAny
-                              ? null
-                              : 'Provide Serial Number, MAC Address, or IMEI';
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: imeiController,
-                        keyboardType: TextInputType.number,
-                        decoration: authInputDecoration(
-                          hintText: '15-digit IMEI (Cellular)',
-                          prefixIcon: Icons.sim_card_outlined,
-                        ).copyWith(labelText: 'IMEI (Optional)'),
-                      ),
-                    ]
-                    else ...[
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedDeviceId,
-                        isExpanded: true,
-                        decoration: authInputDecoration(
-                          hintText: 'Select OBD2 dongle',
-                          prefixIcon: Icons.memory_rounded,
-                        ).copyWith(labelText: 'OBD2 Device'),
-                        items: availableDevices
-                            .map(
-                              (d) => DropdownMenuItem(
-                                value: d.id,
-                                child: Text(
-                                  d.displayIdentifier,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          setModalState(() => selectedDeviceId = value);
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      if (fleetVehicles.isNotEmpty)
-                        DropdownButtonFormField<String>(
-                          initialValue: selectedVehicleId,
-                          isExpanded: true,
-                          decoration: authInputDecoration(
-                            hintText: 'Select vehicle',
-                            prefixIcon: Icons.directions_car_outlined,
-                          ).copyWith(labelText: 'Vehicle'),
-                          items: fleetVehicles
-                              .map(
-                                (v) => DropdownMenuItem(
-                                  value: v.id,
-                                  child: Text(
-                                    '${v.plate} · ${v.brand} ${v.model}',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            setModalState(() => selectedVehicleId = value);
-                          },
-                        )
-                      else
-                        TextFormField(
-                          controller: vehicleIdController,
-                          decoration: authInputDecoration(
-                            hintText: 'Vehicle UUID',
-                            prefixIcon: Icons.directions_car_outlined,
-                          ).copyWith(labelText: 'Vehicle ID'),
-                          validator: (v) =>
-                              v == null || v.trim().isEmpty ? 'Required' : null,
-                        ),
-                    ],
-                    const SizedBox(height: 18),
-                    if (isSaving)
-                      SizedBox(
-                        height: 48,
-                        child: Center(
-                          child: DriveOSInlineProgress(
-                            label: loc.translate('save'),
-                          ),
-                        ),
-                      )
-                    else
-                      DriveOSLiquidButton(
-                        label: loc.translate('save'),
-                        expand: true,
-                        height: 48,
-                        borderRadius: 14,
-                        onPressed: () {
-                          if (isSaving) return;
-                          if (!formKey.currentState!.validate()) return;
-                          setModalState(() => isSaving = true);
-                          () async {
-                            final resolvedVehicleId = fleetVehicles.isNotEmpty
-                                ? (selectedVehicleId ?? '')
-                                : vehicleIdController.text.trim();
-                            final ok = linkMode && selectedDeviceId != null
-                                ? await _viewModel.linkDeviceToVehicle(
-                                    obd2DeviceId: selectedDeviceId!,
-                                    vehicleId: resolvedVehicleId,
-                                  )
-                                : await _viewModel.registerDevice(
-                                    macAddress: macController.text,
-                                    serialNumber: serialController.text,
-                                    imei: imeiController.text,
-                                  );
-                            if (!sheetCtx.mounted) return;
-                            setModalState(() => isSaving = false);
-                            if (ok) {
-                              Navigator.of(sheetCtx).pop();
-                            }
-                          }();
-                        },
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+      builder: (_) => _RegisterDeviceSheetContent(viewModel: _viewModel),
     );
-
-    serialController.dispose();
-    macController.dispose();
-    imeiController.dispose();
-    vehicleIdController.dispose();
   }
 
   @override
@@ -587,6 +351,262 @@ class _TelemetryChip extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RegisterDeviceSheetContent extends StatefulWidget {
+  const _RegisterDeviceSheetContent({required this.viewModel});
+
+  final TelemetryViewModel viewModel;
+
+  @override
+  State<_RegisterDeviceSheetContent> createState() =>
+      _RegisterDeviceSheetContentState();
+}
+
+class _RegisterDeviceSheetContentState
+    extends State<_RegisterDeviceSheetContent> {
+  final _serialController = TextEditingController();
+  final _macController = TextEditingController();
+  final _imeiController = TextEditingController();
+  final _vehicleIdController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  late final List<Obd2Device> _availableDevices = widget.viewModel.devices
+      .where((d) => d.status.toUpperCase() == 'AVAILABLE')
+      .toList();
+  late final _fleetVehicles = widget.viewModel.fleetVehicles;
+
+  bool _linkMode = false;
+  late String? _selectedDeviceId =
+      _availableDevices.isNotEmpty ? _availableDevices.first.id : null;
+  late String? _selectedVehicleId =
+      _fleetVehicles.isNotEmpty ? _fleetVehicles.first.id : null;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _serialController.dispose();
+    _macController.dispose();
+    _imeiController.dispose();
+    _vehicleIdController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSaving) return;
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+
+    final resolvedVehicleId = _fleetVehicles.isNotEmpty
+        ? (_selectedVehicleId ?? '')
+        : _vehicleIdController.text.trim();
+    final ok = _linkMode && _selectedDeviceId != null
+        ? await widget.viewModel.linkDeviceToVehicle(
+            obd2DeviceId: _selectedDeviceId!,
+            vehicleId: resolvedVehicleId,
+          )
+        : await widget.viewModel.registerDevice(
+            macAddress: _macController.text,
+            serialNumber: _serialController.text,
+            imei: _imeiController.text,
+          );
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    if (ok) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          loc.translate('register_obd2'),
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: DriveOSColors.graphiteText,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _linkMode
+                              ? 'Link available dongle to vehicle'
+                              : 'Add OBD2 hardware to active branch',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: DriveOSColors.primaryBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              if (_availableDevices.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment<bool>(
+                      value: false,
+                      icon: Icon(Icons.bluetooth_rounded, size: 16),
+                      label: Text('New Dongle'),
+                    ),
+                    ButtonSegment<bool>(
+                      value: true,
+                      icon: Icon(Icons.link_rounded, size: 16),
+                      label: Text('Link Vehicle'),
+                    ),
+                  ],
+                  selected: {_linkMode},
+                  onSelectionChanged: (selection) {
+                    setState(() => _linkMode = selection.first);
+                  },
+                ),
+              ],
+              const SizedBox(height: 14),
+              if (!_linkMode) ...[
+                TextFormField(
+                  controller: _serialController,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: authInputDecoration(
+                    hintText: 'SN-OBD-2026-001',
+                    prefixIcon: Icons.qr_code_rounded,
+                  ).copyWith(labelText: 'Serial Number (iOS / QR)'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _macController,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: authInputDecoration(
+                    hintText: 'AA:BB:CC:11:22:33',
+                    prefixIcon: Icons.bluetooth_searching_rounded,
+                  ).copyWith(labelText: 'MAC Address (Bluetooth)'),
+                  validator: (_) {
+                    final hasAny = _serialController.text.trim().isNotEmpty ||
+                        _macController.text.trim().isNotEmpty ||
+                        _imeiController.text.trim().isNotEmpty;
+                    return hasAny
+                        ? null
+                        : 'Provide Serial Number, MAC Address, or IMEI';
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _imeiController,
+                  keyboardType: TextInputType.number,
+                  decoration: authInputDecoration(
+                    hintText: '15-digit IMEI (Cellular)',
+                    prefixIcon: Icons.sim_card_outlined,
+                  ).copyWith(labelText: 'IMEI (Optional)'),
+                ),
+              ] else ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedDeviceId,
+                  isExpanded: true,
+                  decoration: authInputDecoration(
+                    hintText: 'Select OBD2 dongle',
+                    prefixIcon: Icons.memory_rounded,
+                  ).copyWith(labelText: 'OBD2 Device'),
+                  items: _availableDevices
+                      .map(
+                        (d) => DropdownMenuItem(
+                          value: d.id,
+                          child: Text(
+                            d.displayIdentifier,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() => _selectedDeviceId = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                if (_fleetVehicles.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedVehicleId,
+                    isExpanded: true,
+                    decoration: authInputDecoration(
+                      hintText: 'Select vehicle',
+                      prefixIcon: Icons.directions_car_outlined,
+                    ).copyWith(labelText: 'Vehicle'),
+                    items: _fleetVehicles
+                        .map(
+                          (v) => DropdownMenuItem(
+                            value: v.id,
+                            child: Text(
+                              '${v.plate} · ${v.brand} ${v.model}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      setState(() => _selectedVehicleId = value);
+                    },
+                  )
+                else
+                  TextFormField(
+                    controller: _vehicleIdController,
+                    decoration: authInputDecoration(
+                      hintText: 'Vehicle UUID',
+                      prefixIcon: Icons.directions_car_outlined,
+                    ).copyWith(labelText: 'Vehicle ID'),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  ),
+              ],
+              const SizedBox(height: 18),
+              if (_isSaving)
+                SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: DriveOSInlineProgress(
+                      label: loc.translate('save'),
+                    ),
+                  ),
+                )
+              else
+                DriveOSLiquidButton(
+                  label: loc.translate('save'),
+                  expand: true,
+                  height: 48,
+                  borderRadius: 14,
+                  onPressed: _submit,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
