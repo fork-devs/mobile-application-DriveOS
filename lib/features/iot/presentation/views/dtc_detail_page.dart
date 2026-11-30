@@ -180,7 +180,6 @@ class _DtcDetailPageState extends State<DtcDetailPage> {
     final vehicle = widget.vehicle;
     final severityColor = _severityColor;
     final freezeRows = _buildFreezeFrameRows();
-    final location = _diagnostics?.lastLocation;
     final subtitleLabel = widget.vehicleLabel ??
         (vehicle != null
             ? '${vehicle.plate} · ${vehicle.brand} ${vehicle.model}'
@@ -367,90 +366,6 @@ class _DtcDetailPageState extends State<DtcDetailPage> {
               ),
             ],
 
-            // Overall Vehicle Health Card
-            if (_diagnostics != null) ...[
-              const SizedBox(height: 14),
-              _DetailCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Text(
-                          'VEHICLE DIAGNOSTICS',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _diagnostics!.overallStatus.toUpperCase() ==
-                                    'HEALTHY'
-                                ? DriveOSColors.preventiveGreen.withAlpha(24)
-                                : DriveOSColors.severityAmber.withAlpha(28),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            _diagnostics!.overallStatus.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color:
-                                  _diagnostics!.overallStatus.toUpperCase() ==
-                                          'HEALTHY'
-                                      ? DriveOSColors.preventiveGreen
-                                      : DriveOSColors.severityAmber,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_diagnostics!.activeDtcs.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: _diagnostics!.activeDtcs
-                            .map(
-                              (code) => Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: DriveOSColors.warmNeutral,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: DriveOSColors.borderSlate,
-                                  ),
-                                ),
-                                child: Text(
-                                  code,
-                                  style: const TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: DriveOSColors.graphiteText,
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-
             const SizedBox(height: 20),
             Row(
               children: [
@@ -529,43 +444,6 @@ class _DtcDetailPageState extends State<DtcDetailPage> {
                       }).toList(),
                     ),
             ),
-
-            if (location != null) ...[
-              const SizedBox(height: 20),
-              const Text(
-                'LAST GPS LOCATION',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 10),
-              _DetailCard(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 18,
-                      color: DriveOSColors.primaryBlue,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Lat ${location.latitude.toStringAsFixed(5)}, Lng ${location.longitude.toStringAsFixed(5)}'
-                        '${location.altitude != null ? ' · ${location.altitude!.toStringAsFixed(0)} m' : ''}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: DriveOSColors.graphiteText,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
 
             const SizedBox(height: 24),
             Row(
