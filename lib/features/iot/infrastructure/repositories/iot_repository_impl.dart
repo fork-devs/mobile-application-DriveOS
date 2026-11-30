@@ -11,11 +11,15 @@ class IotRepositoryImpl implements IotRepository {
   @override
   Future<Obd2Device> createDevice({
     required String branchId,
-    required String macAddress,
+    String? macAddress,
+    String? serialNumber,
+    String? imei,
   }) async {
     final dto = await _iotApi.createDevice(
       branchId: branchId,
       macAddress: macAddress,
+      serialNumber: serialNumber,
+      imei: imei,
     );
     return dto.toDomain();
   }

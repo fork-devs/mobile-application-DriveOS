@@ -8,8 +8,14 @@ class Obd2DeviceDto {
   /// Branch identifier.
   final String branchId;
 
-  /// MAC address.
-  final String macAddress;
+  /// Optional serial number.
+  final String? serialNumber;
+
+  /// Optional MAC address.
+  final String? macAddress;
+
+  /// Optional IMEI.
+  final String? imei;
 
   /// Device status (`AVAILABLE` or `LINKED`).
   final String status;
@@ -18,7 +24,9 @@ class Obd2DeviceDto {
   const Obd2DeviceDto({
     required this.id,
     required this.branchId,
-    required this.macAddress,
+    this.serialNumber,
+    this.macAddress,
+    this.imei,
     required this.status,
   });
 
@@ -27,12 +35,13 @@ class Obd2DeviceDto {
     if (json case {
       'id': final String id,
       'branchId': final String branchId,
-      'macAddress': final String macAddress,
     }) {
       return Obd2DeviceDto(
         id: id,
         branchId: branchId,
-        macAddress: macAddress,
+        serialNumber: json['serialNumber']?.toString(),
+        macAddress: json['macAddress']?.toString(),
+        imei: json['imei']?.toString(),
         status: json['status']?.toString() ?? 'AVAILABLE',
       );
     }
@@ -43,7 +52,9 @@ class Obd2DeviceDto {
   Obd2Device toDomain() => Obd2Device(
         id: id,
         branchId: branchId,
+        serialNumber: serialNumber,
         macAddress: macAddress,
+        imei: imei,
         status: status,
       );
 }

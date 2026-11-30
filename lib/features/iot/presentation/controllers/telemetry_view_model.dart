@@ -207,8 +207,13 @@ class TelemetryViewModel extends ChangeNotifier {
     }
   }
 
-  /// Registers a new OBD2 dongle with [macAddress] in the active branch.
-  Future<bool> registerDevice(String macAddress) async {
+  /// Registers a new OBD2 dongle in the active branch with at least one
+  /// hardware identifier ([serialNumber], [macAddress], or [imei]).
+  Future<bool> registerDevice({
+    String? macAddress,
+    String? serialNumber,
+    String? imei,
+  }) async {
     if (activeBranchId.isEmpty) {
       errorMessage = 'Please select an active branch first.';
       notifyListeners();
@@ -223,6 +228,8 @@ class TelemetryViewModel extends ChangeNotifier {
       final created = await _manageDevices.createDevice(
         branchId: activeBranchId,
         macAddress: macAddress,
+        serialNumber: serialNumber,
+        imei: imei,
       );
       devices = [created, ...devices];
       isLoading = false;

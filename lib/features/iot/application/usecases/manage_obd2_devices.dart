@@ -7,14 +7,23 @@ class ManageObd2Devices {
   /// Creates a [ManageObd2Devices] use case.
   const ManageObd2Devices(this._repository);
 
-  /// Registers a new OBD2 dongle for [branchId].
+  /// Registers a new OBD2 dongle for [branchId] with at least one identifier.
   Future<Obd2Device> createDevice({
     required String branchId,
-    required String macAddress,
+    String? macAddress,
+    String? serialNumber,
+    String? imei,
   }) {
+    final cleanMac = macAddress?.trim();
+    final cleanSerial = serialNumber?.trim();
+    final cleanImei = imei?.trim();
     return _repository.createDevice(
       branchId: branchId,
-      macAddress: macAddress.trim().toUpperCase(),
+      macAddress:
+          cleanMac != null && cleanMac.isNotEmpty ? cleanMac.toUpperCase() : null,
+      serialNumber:
+          cleanSerial != null && cleanSerial.isNotEmpty ? cleanSerial : null,
+      imei: cleanImei != null && cleanImei.isNotEmpty ? cleanImei : null,
     );
   }
 

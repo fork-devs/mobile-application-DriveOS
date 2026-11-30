@@ -13,6 +13,9 @@ class DtcAlertCard extends StatelessWidget {
   /// Optional human-readable vehicle label (`plate · brand model`).
   final String? vehicleLabel;
 
+  /// Optional vehicle owner customer name.
+  final String? customerName;
+
   /// Callback invoked when tapping the card or the freeze-frame/sensors button.
   final VoidCallback onTap;
 
@@ -27,6 +30,7 @@ class DtcAlertCard extends StatelessWidget {
     super.key,
     required this.alert,
     this.vehicleLabel,
+    this.customerName,
     required this.onTap,
     required this.onViewSensors,
     required this.onOpenWorkOrder,
@@ -200,6 +204,19 @@ class DtcAlertCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (customerName != null && customerName!.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            customerName!,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

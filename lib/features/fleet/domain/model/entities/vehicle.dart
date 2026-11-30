@@ -36,6 +36,12 @@ class Vehicle {
   /// Creation timestamp.
   final DateTime? createdAt;
 
+  /// Optional owner customer full name.
+  final String? customerName;
+
+  /// Optional owner customer phone number.
+  final String? customerPhone;
+
   /// Creates a [Vehicle].
   const Vehicle({
     required this.id,
@@ -50,5 +56,7 @@ class Vehicle {
     required this.status,
     this.imageUrl,
     this.createdAt,
+    this.customerName,
+    this.customerPhone,
   });
 }

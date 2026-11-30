@@ -110,7 +110,9 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
   }
 
   Future<void> _showRegisterDeviceSheet() async {
+    final serialController = TextEditingController();
     final macController = TextEditingController();
+    final imeiController = TextEditingController();
     final vehicleIdController = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final availableDevices = _viewModel.devices
@@ -204,17 +206,42 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                       ),
                     ],
                     const SizedBox(height: 14),
-                    if (!linkMode)
+                    if (!linkMode) ...[
+                      TextFormField(
+                        controller: serialController,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: authInputDecoration(
+                          hintText: 'SN-OBD-2026-001',
+                          prefixIcon: Icons.qr_code_rounded,
+                        ).copyWith(labelText: 'Serial Number (iOS / QR)'),
+                      ),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: macController,
                         textCapitalization: TextCapitalization.characters,
                         decoration: authInputDecoration(
                           hintText: 'AA:BB:CC:11:22:33',
                           prefixIcon: Icons.bluetooth_searching_rounded,
-                        ).copyWith(labelText: 'MAC Address'),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
-                      )
+                        ).copyWith(labelText: 'MAC Address (Bluetooth)'),
+                        validator: (_) {
+                          final hasAny = serialController.text.trim().isNotEmpty ||
+                              macController.text.trim().isNotEmpty ||
+                              imeiController.text.trim().isNotEmpty;
+                          return hasAny
+                              ? null
+                              : 'Provide Serial Number, MAC Address, or IMEI';
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: imeiController,
+                        keyboardType: TextInputType.number,
+                        decoration: authInputDecoration(
+                          hintText: '15-digit IMEI (Cellular)',
+                          prefixIcon: Icons.sim_card_outlined,
+                        ).copyWith(labelText: 'IMEI (Optional)'),
+                      ),
+                    ]
                     else ...[
                       DropdownButtonFormField<String>(
                         initialValue: selectedDeviceId,
@@ -228,7 +255,7 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                               (d) => DropdownMenuItem(
                                 value: d.id,
                                 child: Text(
-                                  d.macAddress,
+                                  d.displayIdentifier,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -303,7 +330,9 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                                     vehicleId: resolvedVehicleId,
                                   )
                                 : await _viewModel.registerDevice(
-                                    macController.text,
+                                    macAddress: macController.text,
+                                    serialNumber: serialController.text,
+                                    imei: imeiController.text,
                                   );
                             if (!sheetCtx.mounted) return;
                             setModalState(() => isSaving = false);
@@ -322,7 +351,9 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
       ),
     );
 
+    serialController.dispose();
     macController.dispose();
+    imeiController.dispose();
     vehicleIdController.dispose();
   }
 
@@ -497,10 +528,12 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                     itemCount: tabAlerts.length,
                     itemBuilder: (context, index) {
                       final alert = tabAlerts[index];
+                      final vehicle = vm.vehiclesById[alert.vehicleId];
                       final vLabel = vm.vehicleLabel(alert.vehicleId);
                       return DtcAlertCard(
                         alert: alert,
                         vehicleLabel: vLabel,
+                        customerName: vehicle?.customerName,
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(

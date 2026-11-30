@@ -6,8 +6,14 @@ class Obd2Device {
   /// The branch identifier owning this device.
   final String branchId;
 
-  /// The IEEE 802 MAC address of the dongle.
-  final String macAddress;
+  /// Optional hardware serial number (recommended for iOS / QR).
+  final String? serialNumber;
+
+  /// Optional IEEE 802 MAC address of the dongle.
+  final String? macAddress;
+
+  /// Optional 15-digit IMEI for cellular OBD2 trackers.
+  final String? imei;
 
   /// Current availability status (`AVAILABLE` or `LINKED`).
   final String status;
@@ -16,9 +22,19 @@ class Obd2Device {
   const Obd2Device({
     required this.id,
     required this.branchId,
-    required this.macAddress,
+    this.serialNumber,
+    this.macAddress,
+    this.imei,
     required this.status,
   });
+
+  /// Returns the primary human-readable hardware identifier.
+  String get displayIdentifier {
+    if (macAddress != null && macAddress!.isNotEmpty) return macAddress!;
+    if (serialNumber != null && serialNumber!.isNotEmpty) return serialNumber!;
+    if (imei != null && imei!.isNotEmpty) return imei!;
+    return id;
+  }
 }
 
 /// Represents an active or historical link between an [Obd2Device] and a
