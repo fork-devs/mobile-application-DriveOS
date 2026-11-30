@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:mobile_application_driveos/core/network/api_client.dart';
+import 'package:mobile_application_driveos/core/network/api_constants.dart';
+import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/inventory/application/inventory_application.dart';
@@ -25,6 +28,12 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
   /// Optional inventory products use case to resolve spare part catalog.
   final ManageInventoryProducts? manageProducts;
 
+  /// Optional HTTP client to resolve employee and user display names.
+  final ApiClient? apiClient;
+
+  /// Optional session storage for active branch fallback.
+  final SessionStorage? sessionStorage;
+
   /// Creates a [WorkOrderDetailViewModel].
   WorkOrderDetailViewModel({
     required this._manageWorkOrders,
@@ -34,6 +43,8 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
     this.getCustomers,
     this.manageEmployees,
     this.manageProducts,
+    this.apiClient,
+    this.sessionStorage,
   });
 
   /// Whether work order details are loading.
@@ -63,16 +74,29 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
   /// Branch inventory products available for task spare parts.
   List<InventoryProduct> branchProducts = const [];
 
+  /// Resolved display names keyed by user or employee identifier.
+  Map<String, String> mechanicNames = const {};
+
   /// Returns a human-readable label for [mechanicId].
   String resolveMechanicLabel(String? mechanicId) {
     if (mechanicId == null || mechanicId.isEmpty) return 'Unassigned';
+    final name = mechanicNames[mechanicId];
     final match = mechanics
-        .where((m) => m.employeeId == mechanicId)
+        .where((m) => m.employeeId == mechanicId || m.id == mechanicId)
         .firstOrNull;
+    if (name != null && name.isNotEmpty) {
+      if (match != null && match.specialityName.isNotEmpty) {
+        return '$name · ${match.specialityName}';
+      }
+      return name;
+    }
     if (match != null) {
       return '${match.specialityName} (${match.role})';
     }
-    return 'Assigned';
+    final shortId = mechanicId.length >= 6
+        ? mechanicId.substring(0, 6)
+        : mechanicId;
+    return 'Technician #$shortId';
   }
 
   /// Resolves an [InventoryProduct] by [productId], if loaded.
@@ -164,8 +188,11 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
                 .where((c) => c.id == loadedOrder.customerId)
                 .firstOrNull;
 
-      final branchId = loadedOrder.branchId;
-      if (branchId != null && branchId.isNotEmpty) {
+      final branchId =
+          (loadedOrder.branchId != null && loadedOrder.branchId!.isNotEmpty)
+              ? loadedOrder.branchId!
+              : (sessionStorage?.activeBranchId ?? '');
+      if (branchId.isNotEmpty) {
         final catalogResults = await Future.wait([
           manageEmployees != null
               ? manageEmployees!
@@ -181,6 +208,7 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
         mechanics = catalogResults[0] as List<EmployeeRegistration>;
         branchProducts = catalogResults[1] as List<InventoryProduct>;
       }
+      await _resolveMechanicNames();
       isLoading = false;
       notifyListeners();
     } catch (error) {
@@ -188,6 +216,60 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _resolveMechanicNames() async {
+    final client = apiClient;
+    if (client == null) return;
+
+    final resolved = <String, String>{};
+    try {
+      final usersResponse = await client.get(ApiConstants.users);
+      if (usersResponse is List) {
+        for (final raw in usersResponse.whereType<Map<String, dynamic>>()) {
+          final id = raw['id']?.toString();
+          final fullName = raw['fullName']?.toString().trim();
+          if (id != null &&
+              id.isNotEmpty &&
+              fullName != null &&
+              fullName.isNotEmpty) {
+            resolved[id] = fullName;
+          }
+        }
+      }
+    } catch (_) {
+      // Non-admin roles may not have access to /api/v1/users.
+    }
+
+    final idsToLookup = <String>{
+      ...mechanics.map((m) => m.employeeId),
+      ...tasks.map((t) => t.assignedMechanicId).whereType<String>(),
+      if (order?.mechanicId != null) order!.mechanicId!,
+    }.where((id) => id.isNotEmpty && !resolved.containsKey(id));
+
+    await Future.wait(
+      idsToLookup.map((id) async {
+        try {
+          final raw = await client.get(ApiConstants.employeeById(id));
+          if (raw is Map<String, dynamic>) {
+            final first = raw['firstName']?.toString().trim() ?? '';
+            final last = raw['lastName']?.toString().trim() ?? '';
+            final full = '$first $last'.trim();
+            if (full.isNotEmpty) {
+              resolved[id] = full;
+              final userId = raw['userId']?.toString();
+              if (userId != null && userId.isNotEmpty) {
+                resolved[userId] = full;
+              }
+            }
+          }
+        } catch (_) {
+          // Ignore individual lookup failures.
+        }
+      }),
+    );
+
+    mechanicNames = resolved;
   }
 
   /// Creates a task inside the active work order.

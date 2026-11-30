@@ -727,6 +727,8 @@ void setupDependencies() {
         getCustomers: getIt<GetCustomers>(),
         manageEmployees: getIt<ManageEmployeeRegistrations>(),
         manageProducts: getIt<ManageInventoryProducts>(),
+        apiClient: getIt<ApiClient>(),
+        sessionStorage: getIt<SessionStorage>(),
       ),
     );
   }
