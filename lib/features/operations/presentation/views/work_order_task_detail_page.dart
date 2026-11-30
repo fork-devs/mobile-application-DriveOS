@@ -989,7 +989,44 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
                   ),
 
                   // Execution Actions
-                  if (!widget.readOnly && !isCompleted && canExecute) ...[
+                  if (!widget.readOnly &&
+                      !isCompleted &&
+                      !widget.viewModel.isOrderExecutable) ...[
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: DriveOSColors.severityAmber.withAlpha(24),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: DriveOSColors.severityAmber.withAlpha(90),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.lock_clock_outlined,
+                            size: 18,
+                            color: Color(0xFFB45309),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Order must be approved (IN_PROGRESS) before starting or completing tasks.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (!widget.readOnly &&
+                      !isCompleted &&
+                      widget.viewModel.isOrderExecutable &&
+                      canExecute) ...[
                     const SizedBox(height: 20),
                     if (isDoing)
                       DriveOSLiquidButton(
