@@ -1603,12 +1603,15 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                           ),
                         ],
                         if (!widget.readOnly &&
-                            widget.viewModel.mechanics.isNotEmpty) ...[
+                            widget.viewModel.assignableMechanics.isNotEmpty) ...[
                           const Divider(height: 18),
                           DropdownButtonFormField<String>(
-                            initialValue: widget.viewModel.mechanics.any(
-                              (m) => m.employeeId == task.assignedMechanicId,
-                            )
+                            initialValue: widget.viewModel.assignableMechanics
+                                    .any(
+                                      (m) =>
+                                          m.employeeId ==
+                                          task.assignedMechanicId,
+                                    )
                                 ? task.assignedMechanicId
                                 : null,
                             isExpanded: true,
@@ -1623,7 +1626,7 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                                 vertical: 10,
                               ),
                             ),
-                            items: widget.viewModel.mechanics
+                            items: widget.viewModel.assignableMechanics
                                 .map(
                                   (m) => DropdownMenuItem<String>(
                                     value: m.employeeId,

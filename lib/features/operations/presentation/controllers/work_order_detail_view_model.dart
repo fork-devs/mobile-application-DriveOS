@@ -71,6 +71,15 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
   /// Approved branch mechanics available for task assignment.
   List<EmployeeRegistration> mechanics = const [];
 
+  /// Technicians filtered for the mechanic assignment dropdown.
+  List<EmployeeRegistration> get assignableMechanics {
+    final techs = mechanics.where((m) {
+      final r = m.role.toUpperCase();
+      return r == 'TECHNICIAN' || r == 'MECANICO';
+    }).toList();
+    return techs.isNotEmpty ? techs : mechanics;
+  }
+
   /// Branch inventory products available for task spare parts.
   List<InventoryProduct> branchProducts = const [];
 
@@ -241,10 +250,19 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
       // Non-admin roles may not have access to /api/v1/users.
     }
 
+    final regToEmpId = <String, String>{
+      for (final m in mechanics)
+        if (m.id.isNotEmpty && m.employeeId.isNotEmpty) m.id: m.employeeId,
+    };
+
     final idsToLookup = <String>{
       ...mechanics.map((m) => m.employeeId),
-      ...tasks.map((t) => t.assignedMechanicId).whereType<String>(),
-      if (order?.mechanicId != null) order!.mechanicId!,
+      ...tasks.map(
+        (t) =>
+            regToEmpId[t.assignedMechanicId] ?? t.assignedMechanicId ?? '',
+      ),
+      if (order?.mechanicId != null)
+        regToEmpId[order!.mechanicId] ?? order!.mechanicId!,
     }.where((id) => id.isNotEmpty && !resolved.containsKey(id));
 
     await Future.wait(
@@ -260,6 +278,11 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
               final userId = raw['userId']?.toString();
               if (userId != null && userId.isNotEmpty) {
                 resolved[userId] = full;
+              }
+              for (final entry in regToEmpId.entries) {
+                if (entry.value == id) {
+                  resolved[entry.key] = full;
+                }
               }
             }
           }
