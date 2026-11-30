@@ -76,6 +76,7 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
 
   void _openLiveSensors([String? vehicleId]) {
     final targetVehicleId = vehicleId ??
+        _viewModel.selectedVehicleId ??
         (_viewModel.registrations.isNotEmpty
             ? _viewModel.registrations.first.vehicleId
             : _viewModel.dtcAlerts.isNotEmpty
@@ -205,6 +206,77 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                     ),
                   ),
                 ),
+
+                if (vm.alertVehicleIds.length > 1) ...[
+                  SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: vm.alertVehicleIds.length + 1,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final isAll = index == 0;
+                        final vehicleId =
+                            isAll ? null : vm.alertVehicleIds[index - 1];
+                        final selected = vm.selectedVehicleId == vehicleId;
+                        final label = isAll
+                            ? 'All Vehicles (${vm.dtcAlerts.length})'
+                            : '${vm.vehicleShortLabel(vehicleId!)} (${vm.alertCountForVehicle(vehicleId)})';
+                        return GestureDetector(
+                          onTap: () => vm.selectVehicleFilter(vehicleId),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? DriveOSColors.primaryBlue.withAlpha(20)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: selected
+                                    ? DriveOSColors.primaryBlue
+                                    : DriveOSColors.borderSlate,
+                                width: selected ? 1.3 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isAll
+                                      ? Icons.filter_list_rounded
+                                      : Icons.directions_car_outlined,
+                                  size: 13.5,
+                                  color: selected
+                                      ? DriveOSColors.primaryBlue
+                                      : const Color(0xFF64748B),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: selected
+                                        ? DriveOSColors.primaryBlue
+                                        : DriveOSColors.graphiteText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
 
                 DriveOSKanbanTabBar(
                   controller: _tabController,
