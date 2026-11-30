@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mobile_application_driveos/core/auth/mobile_role_scope.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
-import 'package:mobile_application_driveos/core/theme/app_theme.dart';
-import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_floating_nav_bar.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/views/dashboard_page.dart';
 import 'package:mobile_application_driveos/features/analytics/presentation/views/employee_dashboard_page.dart';
-import 'package:mobile_application_driveos/features/auth/application/auth_application.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/views/customer_home_page.dart';
 import 'package:mobile_application_driveos/features/fleet/presentation/views/appointments_page.dart';
 import 'package:mobile_application_driveos/features/inventory/presentation/views/inventory_page.dart';
@@ -117,17 +113,6 @@ class _MainPageState extends State<MainPage>
     _tabController.forward(from: 0.0);
   }
 
-  Future<void> _signOut() async {
-    if (getIt.isRegistered<Logout>()) {
-      await getIt<Logout>()();
-    } else if (getIt.isRegistered<SessionStorage>()) {
-      await getIt<SessionStorage>().clearSession();
-    }
-    if (mounted) {
-      context.go('/login');
-    }
-  }
-
   List<_NavDestinationSpec> _buildDestinations(MobileRoleScope scope) {
     final override = widget.overridePages;
     if (scope == MobileRoleScope.workshopAdmin) {
@@ -205,12 +190,7 @@ class _MainPageState extends State<MainPage>
         labelKey: 'orders_tab',
         page: override != null && override.length > 1
             ? override[1]
-            : _ShellTabScaffold(
-                titleKey: 'orders_tab',
-                icon: Icons.build_outlined,
-                onSwitchBranch: () => context.go('/branches'),
-                onSignOut: _signOut,
-              ),
+            : const WorkOrdersPage(),
       ),
       _NavDestinationSpec(
         key: const Key('nav_telemetry'),
@@ -265,80 +245,6 @@ class _MainPageState extends State<MainPage>
               ),
             )
             .toList(),
-      ),
-    );
-  }
-}
-
-class _ShellTabScaffold extends StatelessWidget {
-  const _ShellTabScaffold({
-    required this.titleKey,
-    required this.icon,
-    required this.onSwitchBranch,
-    required this.onSignOut,
-  });
-
-  final String titleKey;
-  final IconData icon;
-  final VoidCallback onSwitchBranch;
-  final VoidCallback onSignOut;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    final activeBranch = getIt.isRegistered<SessionStorage>()
-        ? getIt<SessionStorage>().activeBranchName
-        : null;
-
-    return Scaffold(
-      backgroundColor: DriveOSColors.warmNeutral,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(loc.translate(titleKey)),
-            if (activeBranch != null && activeBranch.isNotEmpty)
-              Text(
-                activeBranch,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: DriveOSColors.graphiteText.withValues(alpha: 0.65),
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: loc.translate('switch_branch'),
-            icon: const Icon(Icons.storefront_outlined),
-            onPressed: onSwitchBranch,
-          ),
-          IconButton(
-            tooltip: loc.translate('sign_out'),
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: onSignOut,
-          ),
-        ],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DriveOSEmptyStateIcon(
-              icon: icon,
-              color: DriveOSColors.primaryBlue,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              loc.translate(titleKey),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: DriveOSColors.graphiteText,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
