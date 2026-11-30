@@ -309,8 +309,28 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
           backgroundColor: DriveOSColors.warmNeutral,
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
-              title: task.description,
+              title: 'Task Detail',
+              subtitle: order?.number,
               showBackButton: true,
+              actions: [
+                if (!widget.readOnly) ...[
+                  DriveOSLiquidIconButton(
+                    tooltip: 'Edit task',
+                    icon: Icons.edit_outlined,
+                    onDarkBackground: true,
+                    size: 38,
+                    onPressed: _isBusy ? () {} : () => _editDescription(task),
+                  ),
+                  const SizedBox(width: 8),
+                  DriveOSLiquidIconButton(
+                    tooltip: 'Delete task',
+                    icon: Icons.delete_outline_rounded,
+                    onDarkBackground: true,
+                    size: 38,
+                    onPressed: _isBusy ? () {} : () => _confirmDeleteTask(task),
+                  ),
+                ],
+              ],
             ),
             body: DriveOSPullToRefresh(
               onRefresh: () => order != null
@@ -386,67 +406,6 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
                             color: DriveOSColors.graphiteText,
                           ),
                         ),
-                        if (!widget.readOnly) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _isBusy
-                                    ? null
-                                    : () => _editDescription(task),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                label: const Text(
-                                  'Edit',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                onPressed: _isBusy
-                                    ? null
-                                    : () => _confirmDeleteTask(task),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor:
-                                      DriveOSColors.severityCrimson,
-                                  side: BorderSide(
-                                    color: DriveOSColors.severityCrimson
-                                        .withAlpha(110),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 16,
-                                ),
-                                label: const Text(
-                                  'Delete',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
                       ],
                     ),
                   ),
