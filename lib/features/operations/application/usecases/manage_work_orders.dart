@@ -13,9 +13,12 @@ class ManageWorkOrders {
     required String vehicleId,
     required String branchId,
     String? mechanicId,
+    String? title,
+    String? customerConcern,
     required String diagnosis,
     String? appointmentId,
     int? mileageIn,
+    DateTime? promisedAt,
     List<String> entryInspectionImages = const [],
   }) {
     return _repository.openWorkOrder(
@@ -23,9 +26,12 @@ class ManageWorkOrders {
       vehicleId: vehicleId,
       branchId: branchId,
       mechanicId: mechanicId,
+      title: title?.trim(),
+      customerConcern: customerConcern?.trim(),
       diagnosis: diagnosis.trim(),
       appointmentId: appointmentId,
       mileageIn: mileageIn,
+      promisedAt: promisedAt,
       entryInspectionImages: entryInspectionImages,
     );
   }

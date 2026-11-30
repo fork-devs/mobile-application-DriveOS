@@ -22,9 +22,12 @@ class OperationsRepositoryImpl implements OperationsRepository {
     required String vehicleId,
     required String branchId,
     String? mechanicId,
+    String? title,
+    String? customerConcern,
     required String diagnosis,
     String? appointmentId,
     int? mileageIn,
+    DateTime? promisedAt,
     List<String> entryInspectionImages = const [],
   }) async {
     final dto = await _workOrderApi.openWorkOrder(
@@ -32,9 +35,12 @@ class OperationsRepositoryImpl implements OperationsRepository {
       vehicleId: vehicleId,
       branchId: branchId,
       mechanicId: mechanicId,
+      title: title,
+      customerConcern: customerConcern,
       diagnosis: diagnosis,
       appointmentId: appointmentId,
       mileageIn: mileageIn,
+      promisedAt: promisedAt,
       entryInspectionImages: entryInspectionImages,
     );
     return dto.toDomain();

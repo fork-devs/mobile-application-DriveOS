@@ -45,9 +45,12 @@ class _FakeOperationsRepository implements OperationsRepository {
     required String vehicleId,
     required String branchId,
     String? mechanicId,
+    String? title,
+    String? customerConcern,
     required String diagnosis,
     String? appointmentId,
     int? mileageIn,
+    DateTime? promisedAt,
     List<String> entryInspectionImages = const [],
   }) async {
     openWorkOrderCalled = true;
@@ -55,7 +58,10 @@ class _FakeOperationsRepository implements OperationsRepository {
       orderId: 'wo-2',
       number: 'WO-2026-0002',
       status: 'OPEN',
+      title: title,
+      customerConcern: customerConcern,
       diagnosis: diagnosis,
+      promisedAt: promisedAt,
     );
   }
 
@@ -148,9 +154,14 @@ void main() {
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'cust-1');
       await tester.enterText(fields.at(1), 'veh-1');
-      await tester.enterText(fields.at(3), 'Engine misfire diagnostic');
+      await tester.enterText(fields.at(3), 'Engine misfire');
+      await tester.enterText(fields.at(5), 'Engine misfire diagnostic');
 
-      await tester.ensureVisible(find.text('Open Work Order'));
+      await tester.scrollUntilVisible(
+        find.text('Open Work Order'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Open Work Order'));
       await tester.pumpAndSettle();
 
