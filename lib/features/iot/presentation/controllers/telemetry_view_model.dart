@@ -57,8 +57,40 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Fleet vehicles indexed by identifier for human-readable labels.
   Map<String, Vehicle> vehiclesById = const {};
 
+  /// Optional vehicle identifier filter (`null` shows all vehicles).
+  String? selectedVehicleId;
+
   /// Fleet vehicles available in the active tenant.
   List<Vehicle> get fleetVehicles => vehiclesById.values.toList();
+
+  /// Unique vehicle identifiers that currently have DTC alerts.
+  List<String> get alertVehicleIds {
+    final ids = <String>[];
+    for (final a in dtcAlerts) {
+      if (!ids.contains(a.vehicleId)) {
+        ids.add(a.vehicleId);
+      }
+    }
+    return ids;
+  }
+
+  /// Returns a short vehicle badge label (plate when available) for [vehicleId].
+  String vehicleShortLabel(String vehicleId) {
+    final v = vehiclesById[vehicleId];
+    if (v != null && v.plate.isNotEmpty) return v.plate;
+    return vehicleId.length > 8 ? vehicleId.substring(0, 8) : vehicleId;
+  }
+
+  /// Returns the number of alerts belonging to [vehicleId].
+  int alertCountForVehicle(String vehicleId) =>
+      dtcAlerts.where((a) => a.vehicleId == vehicleId).length;
+
+  /// Updates [selectedVehicleId] and notifies listeners.
+  void selectVehicleFilter(String? vehicleId) {
+    if (selectedVehicleId == vehicleId) return;
+    selectedVehicleId = vehicleId;
+    notifyListeners();
+  }
 
   /// Returns a human-readable plate and model label for [vehicleId].
   String vehicleLabel(String vehicleId) {
@@ -75,18 +107,21 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Active branch display name from [SessionStorage].
   String get activeBranchName => _sessionStorage.activeBranchName ?? '';
 
-  /// Returns [dtcAlerts] filtered by [severity] group (`null`, `CRITICAL`,
-  /// or `WARNING`).
+  /// Returns [dtcAlerts] filtered by [selectedVehicleId] and [severity] group
+  /// (`null`, `CRITICAL`, or `WARNING`).
   List<DtcAlert> alertsForSeverity(String? severity) {
-    if (severity == null) return dtcAlerts;
+    final scoped = selectedVehicleId == null
+        ? dtcAlerts
+        : dtcAlerts.where((a) => a.vehicleId == selectedVehicleId).toList();
+    if (severity == null) return scoped;
     final upper = severity.toUpperCase();
     if (upper == 'CRITICAL') {
-      return dtcAlerts.where((a) {
+      return scoped.where((a) {
         final s = a.severity.toUpperCase();
         return s == 'CRITICAL' || s == 'HIGH';
       }).toList();
     }
-    return dtcAlerts.where((a) {
+    return scoped.where((a) {
       final s = a.severity.toUpperCase();
       return s == 'WARNING' || s == 'MODERATE' || s == 'LOW';
     }).toList();
@@ -195,7 +230,23 @@ class TelemetryViewModel extends ChangeNotifier {
             } catch (_) {}
           }),
         ]);
-        dtcAlerts = byId.values.toList();
+        final sorted = byId.values.toList()
+          ..sort((a, b) {
+            final pa = _severityRank(a.severity);
+            final pb = _severityRank(b.severity);
+            if (pa != pb) return pa.compareTo(pb);
+            final ta = a.createdAt;
+            final tb = b.createdAt;
+            if (ta != null && tb != null) return tb.compareTo(ta);
+            if (tb != null) return 1;
+            if (ta != null) return -1;
+            return 0;
+          });
+        dtcAlerts = sorted;
+        if (selectedVehicleId != null &&
+            !dtcAlerts.any((a) => a.vehicleId == selectedVehicleId)) {
+          selectedVehicleId = null;
+        }
       }
 
       isLoading = false;
@@ -278,5 +329,19 @@ class TelemetryViewModel extends ChangeNotifier {
   void dispose() {
     _branchSubscription?.cancel();
     super.dispose();
+  }
+
+  static int _severityRank(String severity) {
+    switch (severity.toUpperCase()) {
+      case 'CRITICAL':
+        return 0;
+      case 'HIGH':
+        return 1;
+      case 'WARNING':
+      case 'MODERATE':
+        return 2;
+      default:
+        return 3;
+    }
   }
 }

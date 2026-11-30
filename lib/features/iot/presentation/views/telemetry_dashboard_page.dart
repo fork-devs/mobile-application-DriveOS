@@ -76,6 +76,7 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
 
   void _openLiveSensors([String? vehicleId]) {
     final targetVehicleId = vehicleId ??
+        _viewModel.selectedVehicleId ??
         (_viewModel.registrations.isNotEmpty
             ? _viewModel.registrations.first.vehicleId
             : _viewModel.dtcAlerts.isNotEmpty
@@ -206,6 +207,77 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                   ),
                 ),
 
+                if (vm.alertVehicleIds.length > 1) ...[
+                  SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: vm.alertVehicleIds.length + 1,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final isAll = index == 0;
+                        final vehicleId =
+                            isAll ? null : vm.alertVehicleIds[index - 1];
+                        final selected = vm.selectedVehicleId == vehicleId;
+                        final label = isAll
+                            ? 'All Vehicles (${vm.dtcAlerts.length})'
+                            : '${vm.vehicleShortLabel(vehicleId!)} (${vm.alertCountForVehicle(vehicleId)})';
+                        return GestureDetector(
+                          onTap: () => vm.selectVehicleFilter(vehicleId),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? DriveOSColors.primaryBlue.withAlpha(20)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: selected
+                                    ? DriveOSColors.primaryBlue
+                                    : DriveOSColors.borderSlate,
+                                width: selected ? 1.3 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isAll
+                                      ? Icons.filter_list_rounded
+                                      : Icons.directions_car_outlined,
+                                  size: 13.5,
+                                  color: selected
+                                      ? DriveOSColors.primaryBlue
+                                      : const Color(0xFF64748B),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: selected
+                                        ? DriveOSColors.primaryBlue
+                                        : DriveOSColors.graphiteText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
                 DriveOSKanbanTabBar(
                   controller: _tabController,
                   tabs: [
@@ -304,6 +376,7 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                               builder: (_) => DtcDetailPage(
                                 alert: alert,
                                 vehicleLabel: vLabel,
+                                vehicle: vehicle,
                               ),
                             ),
                           );
@@ -356,7 +429,7 @@ class _TelemetryChip extends StatelessWidget {
   }
 }
 
-enum _Obd2IdentifierType { serial, mac, imei }
+enum _DetectedObd2Type { unknown, mac, imei, serial }
 
 class _RegisterDeviceSheetContent extends StatefulWidget {
   const _RegisterDeviceSheetContent({required this.viewModel});
@@ -370,6 +443,11 @@ class _RegisterDeviceSheetContent extends StatefulWidget {
 
 class _RegisterDeviceSheetContentState
     extends State<_RegisterDeviceSheetContent> {
+  static final RegExp _macRegExp = RegExp(
+    r'^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$',
+  );
+  static final RegExp _imeiRegExp = RegExp(r'^\d{15}$');
+
   final _identifierController = TextEditingController();
   final _vehicleIdController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -380,7 +458,7 @@ class _RegisterDeviceSheetContentState
   late final _fleetVehicles = widget.viewModel.fleetVehicles;
 
   bool _linkMode = false;
-  _Obd2IdentifierType _identifierType = _Obd2IdentifierType.serial;
+  _DetectedObd2Type _detectedType = _DetectedObd2Type.unknown;
   late String? _selectedDeviceId =
       _availableDevices.isNotEmpty ? _availableDevices.first.id : null;
   late String? _selectedVehicleId =
@@ -394,12 +472,21 @@ class _RegisterDeviceSheetContentState
     super.dispose();
   }
 
+  _DetectedObd2Type _detectType(String raw) {
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty) return _DetectedObd2Type.unknown;
+    if (_macRegExp.hasMatch(cleaned)) return _DetectedObd2Type.mac;
+    if (_imeiRegExp.hasMatch(cleaned)) return _DetectedObd2Type.imei;
+    return _DetectedObd2Type.serial;
+  }
+
   Future<void> _submit() async {
     if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
 
     final value = _identifierController.text.trim();
+    final detected = _detectType(value);
     final resolvedVehicleId = _fleetVehicles.isNotEmpty
         ? (_selectedVehicleId ?? '')
         : _vehicleIdController.text.trim();
@@ -409,11 +496,9 @@ class _RegisterDeviceSheetContentState
             vehicleId: resolvedVehicleId,
           )
         : await widget.viewModel.registerDevice(
-            serialNumber:
-                _identifierType == _Obd2IdentifierType.serial ? value : null,
-            macAddress:
-                _identifierType == _Obd2IdentifierType.mac ? value : null,
-            imei: _identifierType == _Obd2IdentifierType.imei ? value : null,
+            macAddress: detected == _DetectedObd2Type.mac ? value : null,
+            imei: detected == _DetectedObd2Type.imei ? value : null,
+            serialNumber: detected == _DetectedObd2Type.serial ? value : null,
           );
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -507,83 +592,66 @@ class _RegisterDeviceSheetContentState
               ],
               const SizedBox(height: 14),
               if (!_linkMode) ...[
-                const Text(
-                  'Identifier type',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: DriveOSColors.graphiteText,
-                  ),
+                TextFormField(
+                  controller: _identifierController,
+                  textCapitalization: TextCapitalization.characters,
+                  onChanged: (value) {
+                    final next = _detectType(value);
+                    if (next != _detectedType) {
+                      setState(() => _detectedType = next);
+                    }
+                  },
+                  decoration: authInputDecoration(
+                    hintText: 'MAC, Serial Number, or IMEI',
+                    prefixIcon: switch (_detectedType) {
+                      _DetectedObd2Type.mac =>
+                        Icons.bluetooth_searching_rounded,
+                      _DetectedObd2Type.imei => Icons.sim_card_outlined,
+                      _DetectedObd2Type.serial => Icons.qr_code_rounded,
+                      _DetectedObd2Type.unknown => Icons.memory_rounded,
+                    },
+                  ).copyWith(labelText: 'Device Identifier'),
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Required' : null,
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Expanded(
-                      child: _IdentifierTypeChip(
-                        icon: Icons.qr_code_rounded,
-                        label: 'Serial',
-                        selected: _identifierType == _Obd2IdentifierType.serial,
-                        onTap: () => setState(() {
-                          _identifierType = _Obd2IdentifierType.serial;
-                          _identifierController.clear();
-                        }),
-                      ),
+                    Icon(
+                      _detectedType == _DetectedObd2Type.unknown
+                          ? Icons.info_outline_rounded
+                          : Icons.check_circle_outline_rounded,
+                      size: 14,
+                      color: _detectedType == _DetectedObd2Type.unknown
+                          ? const Color(0xFF64748B)
+                          : DriveOSColors.preventiveGreen,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Expanded(
-                      child: _IdentifierTypeChip(
-                        icon: Icons.bluetooth_rounded,
-                        label: 'MAC',
-                        selected: _identifierType == _Obd2IdentifierType.mac,
-                        onTap: () => setState(() {
-                          _identifierType = _Obd2IdentifierType.mac;
-                          _identifierController.clear();
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _IdentifierTypeChip(
-                        icon: Icons.sim_card_outlined,
-                        label: 'IMEI',
-                        selected: _identifierType == _Obd2IdentifierType.imei,
-                        onTap: () => setState(() {
-                          _identifierType = _Obd2IdentifierType.imei;
-                          _identifierController.clear();
-                        }),
+                      child: Text(
+                        switch (_detectedType) {
+                          _DetectedObd2Type.mac =>
+                            'Detected: Bluetooth MAC Address',
+                          _DetectedObd2Type.imei =>
+                            'Detected: Cellular IMEI (15 digits)',
+                          _DetectedObd2Type.serial =>
+                            'Detected: Hardware Serial Number',
+                          _DetectedObd2Type.unknown =>
+                            'Enter MAC (AA:BB:CC:11:22:33), Serial (SN-...), or 15-digit IMEI',
+                        },
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight:
+                              _detectedType == _DetectedObd2Type.unknown
+                                  ? FontWeight.w500
+                                  : FontWeight.w600,
+                          color: _detectedType == _DetectedObd2Type.unknown
+                              ? const Color(0xFF64748B)
+                              : DriveOSColors.preventiveGreen,
+                        ),
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: ValueKey(_identifierType),
-                  controller: _identifierController,
-                  keyboardType: _identifierType == _Obd2IdentifierType.imei
-                      ? TextInputType.number
-                      : TextInputType.text,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: authInputDecoration(
-                    hintText: switch (_identifierType) {
-                      _Obd2IdentifierType.serial => 'SN-OBD-2026-001',
-                      _Obd2IdentifierType.mac => 'AA:BB:CC:11:22:33',
-                      _Obd2IdentifierType.imei => '352094081234567',
-                    },
-                    prefixIcon: switch (_identifierType) {
-                      _Obd2IdentifierType.serial => Icons.qr_code_rounded,
-                      _Obd2IdentifierType.mac =>
-                        Icons.bluetooth_searching_rounded,
-                      _Obd2IdentifierType.imei => Icons.sim_card_outlined,
-                    },
-                  ).copyWith(
-                    labelText: switch (_identifierType) {
-                      _Obd2IdentifierType.serial => 'Serial Number',
-                      _Obd2IdentifierType.mac => 'MAC Address',
-                      _Obd2IdentifierType.imei => 'IMEI (15 digits)',
-                    },
-                  ),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Required' : null,
                 ),
               ] else ...[
                 DropdownButtonFormField<String>(
@@ -724,66 +792,6 @@ class _SheetModePill extends StatelessWidget {
                       ? DriveOSColors.graphiteText
                       : const Color(0xFF64748B),
                 ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _IdentifierTypeChip extends StatelessWidget {
-  const _IdentifierTypeChip({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-        decoration: BoxDecoration(
-          color: selected
-              ? DriveOSColors.primaryBlue.withAlpha(18)
-              : DriveOSColors.warmNeutral,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected
-                ? DriveOSColors.primaryBlue
-                : DriveOSColors.borderSlate,
-            width: selected ? 1.4 : 1.0,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 15,
-              color: selected
-                  ? DriveOSColors.primaryBlue
-                  : const Color(0xFF64748B),
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                color: selected
-                    ? DriveOSColors.primaryBlue
-                    : DriveOSColors.graphiteText,
               ),
             ),
           ],
