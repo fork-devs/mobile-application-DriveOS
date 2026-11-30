@@ -130,6 +130,11 @@ class InventoryApi {
     return InventoryProductDto.fromJson(response as Map<String, dynamic>);
   }
 
+  /// Deletes the current photo for [productId] from Cloudflare R2.
+  Future<void> deleteProductImage(String productId) async {
+    await _apiClient.delete(ApiConstants.inventoryProductImage(productId));
+  }
+
   /// Deletes [productId].
   Future<void> deleteProduct(String productId) async {
     await _apiClient.delete(ApiConstants.inventoryProductById(productId));

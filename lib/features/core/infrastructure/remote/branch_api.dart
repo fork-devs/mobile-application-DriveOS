@@ -89,6 +89,11 @@ class BranchApi {
     return BranchDto.fromJson(response as Map<String, dynamic>);
   }
 
+  /// Deletes the current banner image for [branchId] from Cloudflare R2.
+  Future<void> deleteBranchBanner(String branchId) async {
+    await _apiClient.delete(ApiConstants.branchBanner(branchId));
+  }
+
   /// Lists available subscription plans.
   Future<List<SubscriptionPlanDto>> getPlans() async {
     final response = await _apiClient.get(ApiConstants.plans);
