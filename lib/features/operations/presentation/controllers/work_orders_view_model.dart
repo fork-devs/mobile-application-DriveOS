@@ -151,10 +151,13 @@ class WorkOrdersViewModel extends ChangeNotifier {
   Future<bool> openOrder({
     required String customerId,
     required String vehicleId,
+    String? title,
+    String? customerConcern,
     required String diagnosis,
     String? mechanicId,
     String? appointmentId,
     int? mileageIn,
+    DateTime? promisedAt,
     List<String> entryInspectionImages = const [],
   }) async {
     if (activeBranchId.isEmpty) {
@@ -173,9 +176,12 @@ class WorkOrdersViewModel extends ChangeNotifier {
         vehicleId: vehicleId,
         branchId: activeBranchId,
         mechanicId: mechanicId,
+        title: title,
+        customerConcern: customerConcern,
         diagnosis: diagnosis,
         appointmentId: appointmentId,
         mileageIn: mileageIn,
+        promisedAt: promisedAt,
         entryInspectionImages: entryInspectionImages,
       );
       orders = [created, ...orders];

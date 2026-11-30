@@ -66,6 +66,12 @@ class WorkOrder {
   /// The assigned lead mechanic identifier.
   final String? mechanicId;
 
+  /// Descriptive work order title.
+  final String? title;
+
+  /// Customer-reported concern or intake reason.
+  final String? customerConcern;
+
   /// Initial or updated diagnosis description.
   final String? diagnosis;
 
@@ -74,6 +80,12 @@ class WorkOrder {
 
   /// Optional intake mileage in kilometers.
   final int? mileageIn;
+
+  /// Optional exit mileage in kilometers.
+  final int? mileageOut;
+
+  /// Promised delivery timestamp.
+  final DateTime? promisedAt;
 
   /// Entry inspection image URLs captured on intake.
   final List<String> entryInspectionImages;
@@ -103,9 +115,13 @@ class WorkOrder {
     this.vehicleId,
     this.branchId,
     this.mechanicId,
+    this.title,
+    this.customerConcern,
     this.diagnosis,
     this.appointmentId,
     this.mileageIn,
+    this.mileageOut,
+    this.promisedAt,
     this.entryInspectionImages = const [],
     this.totalAmount,
     this.openedAt,

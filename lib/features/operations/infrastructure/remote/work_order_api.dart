@@ -29,9 +29,12 @@ class WorkOrderApi {
     required String vehicleId,
     required String branchId,
     String? mechanicId,
+    String? title,
+    String? customerConcern,
     required String diagnosis,
     String? appointmentId,
     int? mileageIn,
+    DateTime? promisedAt,
     List<String> entryInspectionImages = const [],
   }) async {
     final response = await _apiClient.post(
@@ -41,9 +44,12 @@ class WorkOrderApi {
         'vehicleId': vehicleId,
         'branchId': branchId,
         'mechanicId': ?mechanicId,
+        'title': ?title,
+        'customerConcern': ?customerConcern,
         'diagnosis': diagnosis,
         'appointmentId': ?appointmentId,
         'mileageIn': ?mileageIn,
+        if (promisedAt != null) 'promisedAt': promisedAt.toUtc().toIso8601String(),
         if (entryInspectionImages.isNotEmpty)
           'entryInspectionImages': entryInspectionImages,
       },

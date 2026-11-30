@@ -11,9 +11,12 @@ abstract interface class OperationsRepository {
     required String vehicleId,
     required String branchId,
     String? mechanicId,
+    String? title,
+    String? customerConcern,
     required String diagnosis,
     String? appointmentId,
     int? mileageIn,
+    DateTime? promisedAt,
     List<String> entryInspectionImages = const [],
   });
 

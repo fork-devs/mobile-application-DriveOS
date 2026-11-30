@@ -116,6 +116,12 @@ class WorkOrderDto {
   /// Assigned mechanic identifier.
   final String? mechanicId;
 
+  /// Descriptive work order title.
+  final String? title;
+
+  /// Customer-reported concern.
+  final String? customerConcern;
+
   /// Diagnosis text.
   final String? diagnosis;
 
@@ -124,6 +130,12 @@ class WorkOrderDto {
 
   /// Optional intake mileage in kilometers.
   final int? mileageIn;
+
+  /// Optional exit mileage in kilometers.
+  final int? mileageOut;
+
+  /// Promised delivery timestamp.
+  final DateTime? promisedAt;
 
   /// Entry inspection image URLs.
   final List<String> entryInspectionImages;
@@ -153,9 +165,13 @@ class WorkOrderDto {
     this.vehicleId,
     this.branchId,
     this.mechanicId,
+    this.title,
+    this.customerConcern,
     this.diagnosis,
     this.appointmentId,
     this.mileageIn,
+    this.mileageOut,
+    this.promisedAt,
     this.entryInspectionImages = const [],
     this.totalAmount,
     this.openedAt,
@@ -202,9 +218,15 @@ class WorkOrderDto {
         vehicleId: json['vehicleId']?.toString(),
         branchId: json['branchId']?.toString(),
         mechanicId: json['mechanicId']?.toString(),
+        title: json['title']?.toString(),
+        customerConcern: json['customerConcern']?.toString(),
         diagnosis: (json['diagnosis'] ?? json['diagnosticSummary'])?.toString(),
         appointmentId: json['appointmentId']?.toString(),
         mileageIn: (json['mileageIn'] as num?)?.toInt(),
+        mileageOut: (json['mileageOut'] as num?)?.toInt(),
+        promisedAt: json['promisedAt'] != null
+            ? DateTime.tryParse(json['promisedAt'].toString())
+            : null,
         entryInspectionImages: entryInspectionImages,
         totalAmount: (json['totalAmount'] as num?)?.toDouble(),
         openedAt: json['openedAt'] != null
@@ -232,9 +254,13 @@ class WorkOrderDto {
         vehicleId: vehicleId,
         branchId: branchId,
         mechanicId: mechanicId,
+        title: title,
+        customerConcern: customerConcern,
         diagnosis: diagnosis,
         appointmentId: appointmentId,
         mileageIn: mileageIn,
+        mileageOut: mileageOut,
+        promisedAt: promisedAt,
         entryInspectionImages: entryInspectionImages,
         totalAmount: totalAmount,
         openedAt: openedAt,
