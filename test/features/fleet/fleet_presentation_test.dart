@@ -84,6 +84,6 @@ void main() {
 
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(find.text('CONFIRMED'), findsOneWidget);
+    expect(find.text('Confirmed'), findsNWidgets(2));
   });
 }

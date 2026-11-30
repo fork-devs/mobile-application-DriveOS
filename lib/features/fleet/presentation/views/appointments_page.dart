@@ -499,6 +499,23 @@ class _AppointmentCard extends StatelessWidget {
     };
   }
 
+  static String _statusLabel(String status) {
+    return switch (status.toUpperCase()) {
+      'SCHEDULED' => 'Scheduled',
+      'PENDING' => 'Pending',
+      'CONFIRMED' => 'Confirmed',
+      'CHECKED_IN' => 'Checked In',
+      'IN_PROGRESS' => 'In Progress',
+      'COMPLETED' => 'Completed',
+      'CANCELLED' || 'CANCELED' => 'Cancelled',
+      _ => status
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
+    };
+  }
+
   static String _shortRef(String id) {
     final cleaned = id.replaceAll('-', '').trim();
     if (cleaned.isEmpty) return '------';
@@ -577,7 +594,7 @@ class _AppointmentCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  appointment.status,
+                  _statusLabel(appointment.status),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
