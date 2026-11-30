@@ -143,6 +143,13 @@ abstract interface class OperationsRepository {
     required String filePath,
   });
 
+  /// Deletes photographic evidence [imageUrl] from [taskId].
+  Future<WorkOrderTask> deleteTaskEvidence({
+    required String workOrderId,
+    required String taskId,
+    required String imageUrl,
+  });
+
   // Supplements & Evidences
   /// Sends pending supervisor-checked supplements on [orderId] to the customer.
   Future<List<TaskProduct>> sendSupplementsToCustomer(String orderId);

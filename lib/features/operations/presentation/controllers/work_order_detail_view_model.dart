@@ -537,6 +537,22 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
     );
   }
 
+  /// Deletes photographic evidence [imageUrl] from [taskId].
+  Future<bool> deleteTaskEvidence({
+    required String taskId,
+    required String imageUrl,
+  }) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    return _mutateTaskBool(
+      () => _manageTasks.deleteEvidence(
+        workOrderId: currentOrder.orderId,
+        taskId: taskId,
+        imageUrl: imageUrl,
+      ),
+    );
+  }
+
   /// Sends pending supervisor-checked supplements to the customer.
   Future<bool> sendSupplementsToCustomer() async {
     final currentOrder = order;

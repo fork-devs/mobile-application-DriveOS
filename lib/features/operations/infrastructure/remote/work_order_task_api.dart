@@ -158,4 +158,17 @@ class WorkOrderTaskApi {
     );
     return WorkOrderTaskDto.fromJson(response as Map<String, dynamic>);
   }
+
+  /// Deletes photographic evidence [imageUrl] from [taskId].
+  Future<WorkOrderTaskDto> deleteTaskEvidence({
+    required String workOrderId,
+    required String taskId,
+    required String imageUrl,
+  }) async {
+    final response = await _apiClient.delete(
+      ApiConstants.workOrderTaskEvidence(workOrderId, taskId),
+      queryParameters: {'url': imageUrl},
+    );
+    return WorkOrderTaskDto.fromJson(response as Map<String, dynamic>);
+  }
 }
