@@ -31,6 +31,8 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
   final _customerController = TextEditingController();
   final _vehicleController = TextEditingController();
   final _mechanicController = TextEditingController();
+  final _titleController = TextEditingController();
+  final _concernController = TextEditingController();
   final _diagnosisController = TextEditingController();
   final _mileageController = TextEditingController();
 
@@ -114,6 +116,8 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
     _customerController.dispose();
     _vehicleController.dispose();
     _mechanicController.dispose();
+    _titleController.dispose();
+    _concernController.dispose();
     _diagnosisController.dispose();
     _mileageController.dispose();
     super.dispose();
@@ -138,6 +142,12 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
     final ok = await widget.viewModel.openOrder(
       customerId: customerId,
       vehicleId: vehicleId,
+      title: _titleController.text.trim().isEmpty
+          ? null
+          : _titleController.text.trim(),
+      customerConcern: _concernController.text.trim().isEmpty
+          ? null
+          : _concernController.text.trim(),
       diagnosis: _diagnosisController.text.trim(),
       mechanicId: mechanic,
       mileageIn: mileageIn,
@@ -293,6 +303,25 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
                         prefixIcon: Icons.engineering_outlined,
                       ).copyWith(labelText: 'Mechanic ID (optional)'),
                     ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _titleController,
+                    decoration: authInputDecoration(
+                      hintText: 'e.g. Front suspension inspection',
+                      prefixIcon: Icons.title_rounded,
+                    ).copyWith(labelText: 'Title'),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _concernController,
+                    maxLines: 2,
+                    decoration: authInputDecoration(
+                      hintText: 'Reason reported by customer (Optional)',
+                      prefixIcon: Icons.chat_bubble_outline_rounded,
+                    ).copyWith(labelText: 'Customer Concern (Optional)'),
+                  ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _diagnosisController,

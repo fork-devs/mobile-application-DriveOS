@@ -158,7 +158,9 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: order?.number ?? loc.translate('work_order_detail'),
-              subtitle: headerSubtitle,
+              subtitle: (order?.title != null && order!.title!.isNotEmpty)
+                  ? order.title
+                  : headerSubtitle,
               showBackButton: true,
             ),
             body: vm.isLoading && order == null
@@ -338,6 +340,96 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                       height: 1.4,
                                       color: DriveOSColors.graphiteText,
                                     ),
+                                  ),
+                                ],
+                                if (order.title != null &&
+                                    order.title!.isNotEmpty) ...[
+                                  const Divider(height: 18),
+                                  const Text(
+                                    'Title',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    order.title!,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: DriveOSColors.graphiteText,
+                                    ),
+                                  ),
+                                ],
+                                if (order.customerConcern != null &&
+                                    order.customerConcern!.isNotEmpty) ...[
+                                  const Divider(height: 18),
+                                  const Text(
+                                    'Customer Concern',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    order.customerConcern!,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      height: 1.4,
+                                      color: DriveOSColors.graphiteText,
+                                    ),
+                                  ),
+                                ],
+                                if (order.promisedAt != null ||
+                                    order.mileageOut != null) ...[
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 12,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (order.promisedAt != null)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.event_available_rounded,
+                                              size: 15,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'Promised: ${DateFormat('d MMM, HH:mm').format(order.promisedAt!.toLocal())}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF475569),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      if (order.mileageOut != null)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.speed_rounded,
+                                              size: 15,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'Mileage Out: ${NumberFormat('#,##0').format(order.mileageOut)} km',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF475569),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                    ],
                                   ),
                                 ],
                                 if (order.entryInspectionImages.isNotEmpty) ...[
@@ -872,11 +964,23 @@ class _TaskCard extends StatelessWidget {
                       label: mechanicLabel,
                     ),
                     if (task.products.isNotEmpty)
-                      _TaskMetaChip(
-                        icon: Icons.inventory_2_outlined,
-                        label:
-                            '${task.products.length} ${task.products.length == 1 ? 'part' : 'parts'}',
-                        tint: DriveOSColors.primaryBlue,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: DriveOSColors.primaryBlue.withAlpha(12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${task.products.length} ${task.products.length == 1 ? 'part' : 'parts'}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: DriveOSColors.primaryBlue,
+                          ),
+                        ),
                       ),
                     if (task.evidenceImages.isNotEmpty)
                       _TaskMetaChip(
@@ -1079,8 +1183,10 @@ class _TaskProductPreviewRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        _ApprovalBadge(status: product.approvalStatus),
-        const SizedBox(width: 6),
+        if (product.approvalStatus.toUpperCase() != 'CUSTOMER_APPROVED') ...[
+          _ApprovalBadge(status: product.approvalStatus),
+          const SizedBox(width: 6),
+        ],
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
