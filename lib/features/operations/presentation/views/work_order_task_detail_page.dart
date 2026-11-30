@@ -310,32 +310,7 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: task.description,
-              subtitle: order != null
-                  ? '${order.number} · $statusLabel'
-                  : statusLabel,
               showBackButton: true,
-              actions: [
-                if (!widget.readOnly) ...[
-                  IconButton(
-                    tooltip: 'Edit task',
-                    onPressed: _isBusy ? null : () => _editDescription(task),
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete task',
-                    onPressed: _isBusy ? null : () => _confirmDeleteTask(task),
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ],
             ),
             body: DriveOSPullToRefresh(
               onRefresh: () => order != null
@@ -411,6 +386,67 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
                             color: DriveOSColors.graphiteText,
                           ),
                         ),
+                        if (!widget.readOnly) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _isBusy
+                                    ? null
+                                    : () => _editDescription(task),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.edit_outlined, size: 16),
+                                label: const Text(
+                                  'Edit',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: _isBusy
+                                    ? null
+                                    : () => _confirmDeleteTask(task),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor:
+                                      DriveOSColors.severityCrimson,
+                                  side: BorderSide(
+                                    color: DriveOSColors.severityCrimson
+                                        .withAlpha(110),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text(
+                                  'Delete',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
