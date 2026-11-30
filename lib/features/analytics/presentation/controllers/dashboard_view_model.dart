@@ -92,12 +92,9 @@ class DashboardViewModel extends ChangeNotifier {
           .then<NetworkAnalyticsSummary?>((v) => v)
           .catchError((_) => null);
 
-      final ordersFuture = _manageWorkOrders != null
-          ? _manageWorkOrders
-              .list()
-              .then((orders) => orders.take(4).toList())
-              .catchError((_) => <WorkOrder>[])
-          : Future<List<WorkOrder>>.value(const []);
+      final ordersFuture = _fetchActiveWorkOrders(
+        hasBranch ? branchId : null,
+      );
 
       final results = await Future.wait([
         branchFuture,
@@ -119,7 +116,41 @@ class DashboardViewModel extends ChangeNotifier {
     }
   }
 
-  /// Updates the active day range (`7`, `14`, `30`) and reloads daily snapshots.
+  Future<List<WorkOrder>> _fetchActiveWorkOrders(String? branchId) async {
+    final manage = _manageWorkOrders;
+    if (manage == null) return const [];
+
+    List<WorkOrder> orders = const [];
+    try {
+      orders = await manage.list(branchId: branchId);
+      if (orders.isEmpty && branchId != null && branchId.isNotEmpty) {
+        orders = await manage.list();
+      }
+    } catch (_) {
+      if (branchId != null && branchId.isNotEmpty) {
+        try {
+          orders = await manage.list();
+        } catch (_) {
+          return const [];
+        }
+      } else {
+        return const [];
+      }
+    }
+
+    final active = orders.where((o) {
+      final s = o.status.toUpperCase();
+      return s != 'COMPLETED' &&
+          s != 'CLOSED' &&
+          s != 'CANCELLED' &&
+          s != 'CANCELED' &&
+          s != 'REJECTED';
+    }).toList();
+
+    return active.take(4).toList();
+  }
+
+  /// Updates the active day range (`7`, `14`, or `30`) and reloads daily snapshots.
   Future<void> setRangeDays(int days) async {
     if (selectedRangeDays == days) return;
     selectedRangeDays = days;

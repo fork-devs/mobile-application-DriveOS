@@ -20,6 +20,7 @@ import 'package:mobile_application_driveos/features/analytics/presentation/widge
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:mobile_application_driveos/features/core/presentation/controllers/branch_selection_view_model.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
+import 'package:mobile_application_driveos/features/operations/presentation/views/work_order_detail_page.dart';
 
 /// Minimalist, reactive branch analytics and operations dashboard.
 class DashboardPage extends StatefulWidget {
@@ -508,19 +509,33 @@ class _DashboardPageState extends State<DashboardPage> {
                                     (order) => Padding(
                                       padding: const EdgeInsets.only(top: 12),
                                       child: _OrderPreviewRow(
-                                        code: order.number.isNotEmpty
-                                            ? order.number
-                                            : 'WO-${order.orderId.substring(0, 6)}',
-                                        vehicle: order.vehicleId ?? '',
+                                        code: (order.title != null &&
+                                                order.title!.trim().isNotEmpty)
+                                            ? order.title!.trim()
+                                            : (order.number.isNotEmpty
+                                                ? order.number
+                                                : 'WO-${order.orderId.substring(0, 6)}'),
+                                        vehicle: '',
                                         service: order.diagnosis?.isNotEmpty ==
                                                 true
                                             ? order.diagnosis!
                                             : loc.translate(
                                                 'general_inspection',
                                               ),
-                                        status: order.status,
+                                        status: _statusLabelFor(order.status),
                                         statusColor:
                                             _statusColorFor(order.status),
+                                        onTap: () async {
+                                          await Navigator.of(context).push<void>(
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  WorkOrderDetailPage(
+                                                workOrderId: order.orderId,
+                                              ),
+                                            ),
+                                          );
+                                          if (mounted) vm.refresh();
+                                        },
                                       ),
                                     ),
                                   ),
@@ -540,9 +555,33 @@ class _DashboardPageState extends State<DashboardPage> {
   static Color _statusColorFor(String status) {
     return switch (status.toUpperCase()) {
       'COMPLETED' || 'CLOSED' => DriveOSColors.preventiveGreen,
-      'IN_PROGRESS' || 'DIAGNOSIS' => DriveOSColors.primaryBlue,
-      'WAITING_PARTS' || 'PENDING' => DriveOSColors.severityAmber,
+      'IN_PROGRESS' || 'DIAGNOSIS' || 'IN_DIAGNOSIS' =>
+        DriveOSColors.primaryBlue,
+      'WAITING_PARTS' || 'PENDING' || 'OPEN' || 'RECEIVED' =>
+        DriveOSColors.severityAmber,
       _ => DriveOSColors.secondaryTeal,
+    };
+  }
+
+  static String _statusLabelFor(String status) {
+    return switch (status.toUpperCase()) {
+      'OPEN' => 'Open',
+      'RECEIVED' => 'Received',
+      'IN_DIAGNOSIS' || 'DIAGNOSIS' => 'In Diagnosis',
+      'QUOTED' => 'Quoted',
+      'APPROVED' => 'Approved',
+      'IN_PROGRESS' => 'In Progress',
+      'IN_QUALITY_CONTROL' => 'Quality Control',
+      'READY' => 'Ready',
+      'COMPLETED' => 'Completed',
+      'CLOSED' => 'Closed',
+      'CANCELED' || 'CANCELLED' => 'Canceled',
+      'REJECTED' => 'Rejected',
+      _ => status
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
     };
   }
 }
@@ -848,6 +887,7 @@ class _OrderPreviewRow extends StatelessWidget {
   final String service;
   final String status;
   final Color statusColor;
+  final VoidCallback? onTap;
 
   const _OrderPreviewRow({
     required this.code,
@@ -855,11 +895,17 @@ class _OrderPreviewRow extends StatelessWidget {
     required this.service,
     required this.status,
     required this.statusColor,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
       children: [
         Container(
           width: 8,
@@ -914,6 +960,8 @@ class _OrderPreviewRow extends StatelessWidget {
           ),
         ),
       ],
+        ),
+      ),
     );
   }
 }
