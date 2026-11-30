@@ -474,62 +474,86 @@ class _RegisterDeviceSheetContentState
                 ],
               ),
               if (_availableDevices.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment<bool>(
-                      value: false,
-                      icon: Icon(Icons.bluetooth_rounded, size: 16),
-                      label: Text('New Dongle'),
-                    ),
-                    ButtonSegment<bool>(
-                      value: true,
-                      icon: Icon(Icons.link_rounded, size: 16),
-                      label: Text('Link Vehicle'),
-                    ),
-                  ],
-                  selected: {_linkMode},
-                  onSelectionChanged: (selection) {
-                    setState(() => _linkMode = selection.first);
-                  },
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: DriveOSColors.warmNeutral,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: DriveOSColors.borderSlate),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _SheetModePill(
+                          icon: Icons.bluetooth_rounded,
+                          label: 'New Dongle',
+                          selected: !_linkMode,
+                          onTap: () => setState(() => _linkMode = false),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: _SheetModePill(
+                          icon: Icons.link_rounded,
+                          label: 'Link Vehicle',
+                          selected: _linkMode,
+                          onTap: () => setState(() => _linkMode = true),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
               const SizedBox(height: 14),
               if (!_linkMode) ...[
                 const Text(
-                  'Choose one identifier for your OBD2 device:',
+                  'Identifier type',
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w700,
+                    color: DriveOSColors.graphiteText,
                   ),
                 ),
                 const SizedBox(height: 8),
-                SegmentedButton<_Obd2IdentifierType>(
-                  segments: const [
-                    ButtonSegment<_Obd2IdentifierType>(
-                      value: _Obd2IdentifierType.serial,
-                      icon: Icon(Icons.qr_code_rounded, size: 15),
-                      label: Text('Serial'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _IdentifierTypeChip(
+                        icon: Icons.qr_code_rounded,
+                        label: 'Serial',
+                        selected: _identifierType == _Obd2IdentifierType.serial,
+                        onTap: () => setState(() {
+                          _identifierType = _Obd2IdentifierType.serial;
+                          _identifierController.clear();
+                        }),
+                      ),
                     ),
-                    ButtonSegment<_Obd2IdentifierType>(
-                      value: _Obd2IdentifierType.mac,
-                      icon: Icon(Icons.bluetooth_rounded, size: 15),
-                      label: Text('MAC'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _IdentifierTypeChip(
+                        icon: Icons.bluetooth_rounded,
+                        label: 'MAC',
+                        selected: _identifierType == _Obd2IdentifierType.mac,
+                        onTap: () => setState(() {
+                          _identifierType = _Obd2IdentifierType.mac;
+                          _identifierController.clear();
+                        }),
+                      ),
                     ),
-                    ButtonSegment<_Obd2IdentifierType>(
-                      value: _Obd2IdentifierType.imei,
-                      icon: Icon(Icons.sim_card_outlined, size: 15),
-                      label: Text('IMEI'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _IdentifierTypeChip(
+                        icon: Icons.sim_card_outlined,
+                        label: 'IMEI',
+                        selected: _identifierType == _Obd2IdentifierType.imei,
+                        onTap: () => setState(() {
+                          _identifierType = _Obd2IdentifierType.imei;
+                          _identifierController.clear();
+                        }),
+                      ),
                     ),
                   ],
-                  selected: {_identifierType},
-                  onSelectionChanged: (selection) {
-                    setState(() {
-                      _identifierType = selection.first;
-                      _identifierController.clear();
-                    });
-                  },
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -639,6 +663,130 @@ class _RegisterDeviceSheetContentState
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetModePill extends StatelessWidget {
+  const _SheetModePill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withAlpha(14),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected
+                  ? DriveOSColors.primaryBlue
+                  : const Color(0xFF64748B),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected
+                      ? DriveOSColors.graphiteText
+                      : const Color(0xFF64748B),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IdentifierTypeChip extends StatelessWidget {
+  const _IdentifierTypeChip({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? DriveOSColors.primaryBlue.withAlpha(18)
+              : DriveOSColors.warmNeutral,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected
+                ? DriveOSColors.primaryBlue
+                : DriveOSColors.borderSlate,
+            width: selected ? 1.4 : 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: selected
+                  ? DriveOSColors.primaryBlue
+                  : const Color(0xFF64748B),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected
+                    ? DriveOSColors.primaryBlue
+                    : DriveOSColors.graphiteText,
+              ),
+            ),
+          ],
         ),
       ),
     );
