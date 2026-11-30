@@ -150,12 +150,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('New Work Order'), findsOneWidget);
+      expect(find.text('Mechanic ID (optional)'), findsNothing);
 
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'cust-1');
       await tester.enterText(fields.at(1), 'veh-1');
-      await tester.enterText(fields.at(3), 'Engine misfire');
-      await tester.enterText(fields.at(5), 'Engine misfire diagnostic');
+      await tester.enterText(fields.at(2), 'Engine misfire');
+      await tester.enterText(fields.at(4), 'Engine misfire diagnostic');
 
       await tester.scrollUntilVisible(
         find.text('Open Work Order'),
