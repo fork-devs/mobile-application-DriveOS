@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/billing/application/billing_application.dart';
 import 'package:mobile_application_driveos/features/billing/domain/billing_domain.dart';
+import 'package:mobile_application_driveos/features/operations/application/usecases/manage_work_orders.dart';
 
 /// Presentation ViewModel managing branch quotes, SUNAT vouchers, and
 /// checkout payments.
@@ -42,6 +44,19 @@ class BillingViewModel extends ChangeNotifier {
   /// Vouchers loaded from the billing service.
   List<Voucher> vouchers = const [];
 
+  /// Resolved work order labels keyed by work order identifier.
+  Map<String, String> workOrderLabels = const {};
+
+  /// Resolves a human-readable label for [workOrderId].
+  String resolveWorkOrderLabel(String workOrderId) {
+    final resolved = workOrderLabels[workOrderId];
+    if (resolved != null && resolved.isNotEmpty) return resolved;
+    final shortId = workOrderId.length >= 6
+        ? workOrderId.substring(0, 6)
+        : workOrderId;
+    return 'Order #$shortId';
+  }
+
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
 
@@ -65,6 +80,7 @@ class BillingViewModel extends ChangeNotifier {
       final results = await Future.wait([quotesFuture, vouchersFuture]);
       quotes = results[0] as List<Quote>;
       vouchers = results[1] as List<Voucher>;
+      await _resolveWorkOrderLabels(targetBranch);
       isLoading = false;
       notifyListeners();
     } catch (error) {
@@ -73,6 +89,37 @@ class BillingViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<void> _resolveWorkOrderLabels(String branchId) async {
+    if (quotes.isEmpty || !getIt.isRegistered<ManageWorkOrders>()) return;
+    try {
+      final orders = await getIt<ManageWorkOrders>().list(branchId: branchId);
+      final resolved = <String, String>{};
+      for (final order in orders) {
+        final hasTitle = order.title != null && order.title!.trim().isNotEmpty;
+        resolved[order.orderId] = hasTitle
+            ? '${order.number} · ${order.title!.trim()}'
+            : order.number;
+      }
+      workOrderLabels = resolved;
+    } catch (_) {
+      // Keep fallback short order IDs when work orders lookup is unavailable.
+    }
+  }
+
+  /// Updates discount percentage and notes for [quoteId].
+  Future<bool> updateQuote({
+    required String quoteId,
+    required double discountPercentage,
+    String? notes,
+  }) =>
+      _mutateQuote(
+        () => _manageQuotes.update(
+          quoteId: quoteId,
+          discountPercentage: discountPercentage,
+          notes: notes,
+        ),
+      );
 
   /// Approves [quoteId] and updates [quotes].
   Future<bool> approveQuote(String quoteId) =>
