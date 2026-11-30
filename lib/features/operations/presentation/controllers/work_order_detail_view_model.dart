@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mobile_application_driveos/core/network/api_client.dart';
 import 'package:mobile_application_driveos/core/network/api_constants.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
+import 'package:mobile_application_driveos/features/billing/application/billing_application.dart';
 import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/inventory/application/inventory_application.dart';
@@ -34,6 +35,9 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
   /// Optional session storage for active branch fallback.
   final SessionStorage? sessionStorage;
 
+  /// Optional quotes use case for creating consolidated work order quotes.
+  final ManageQuotes? manageQuotes;
+
   /// Creates a [WorkOrderDetailViewModel].
   WorkOrderDetailViewModel({
     required this._manageWorkOrders,
@@ -45,6 +49,7 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
     this.manageProducts,
     this.apiClient,
     this.sessionStorage,
+    this.manageQuotes,
   });
 
   /// Whether work order details are loading.
@@ -110,6 +115,12 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
       final upper = r.toUpperCase();
       return upper == 'CUSTOMER' || upper == 'CLIENTE';
     });
+  }
+
+  /// Whether the active work order status allows starting or completing tasks.
+  bool get isOrderExecutable {
+    final status = order?.status.toUpperCase() ?? '';
+    return status == 'IN_PROGRESS' || status == 'IN_QUALITY_CONTROL';
   }
 
   /// Whether the active user can start or complete [task].
@@ -383,9 +394,15 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
   Future<void> startTask(String taskId) =>
       _mutateTask(() => _manageTasks.start(taskId));
 
-  /// Completes [taskId].
-  Future<void> completeTask(String taskId) =>
-      _mutateTask(() => _manageTasks.complete(taskId));
+  /// Completes [taskId] and reloads the order to capture any automatic
+  /// `IN_PROGRESS -> IN_QUALITY_CONTROL -> READY` order transition.
+  Future<void> completeTask(String taskId) async {
+    await _mutateTask(() => _manageTasks.complete(taskId));
+    final currentOrder = order;
+    if (currentOrder != null) {
+      await loadOrder(currentOrder.orderId);
+    }
+  }
 
   /// Reopens [taskId].
   Future<void> reopenTask(String taskId) =>
@@ -603,6 +620,86 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
       final updated = await action();
       tasks = tasks.map((t) => t.id == updated.id ? updated : t).toList();
       notifyListeners();
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Transitions the active work order to [destination] and reloads.
+  Future<bool> transitionOrder(String destination) async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    try {
+      await _manageWorkOrders.transition(
+        orderId: currentOrder.orderId,
+        destination: destination,
+      );
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Approves the active work order and reloads.
+  Future<bool> approveOrder() async {
+    final currentOrder = order;
+    if (currentOrder == null) return false;
+    try {
+      await _manageWorkOrders.approve(currentOrder.orderId);
+      await loadOrder(currentOrder.orderId);
+      return true;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Creates a consolidated quote for the active work order and transitions
+  /// the order to `QUOTED` if needed.
+  Future<bool> createConsolidatedQuote({
+    double discountPercentage = 0.0,
+    String? notes,
+  }) async {
+    final currentOrder = order;
+    if (currentOrder == null || manageQuotes == null) return false;
+    final branchId =
+        (currentOrder.branchId != null && currentOrder.branchId!.isNotEmpty)
+            ? currentOrder.branchId!
+            : (sessionStorage?.activeBranchId ?? '');
+    if (branchId.isEmpty) {
+      errorMessage = 'Branch identifier is required to create a quote.';
+      notifyListeners();
+      return false;
+    }
+    try {
+      await manageQuotes!.create(
+        workOrderId: currentOrder.orderId,
+        branchId: branchId,
+        discountPercentage: discountPercentage,
+        notes: notes,
+      );
+      final status = currentOrder.status.toUpperCase();
+      if (status != 'QUOTED' &&
+          status != 'IN_PROGRESS' &&
+          status != 'IN_QUALITY_CONTROL' &&
+          status != 'READY' &&
+          status != 'COMPLETED') {
+        await _manageWorkOrders.quote(currentOrder.orderId).catchError(
+          (_) => WorkOrderTransitionResult(
+            orderId: currentOrder.orderId,
+            status: currentOrder.status,
+            origin: currentOrder.status,
+          ),
+        );
+      }
+      await loadOrder(currentOrder.orderId);
       return true;
     } catch (error) {
       errorMessage = error.toString().replaceFirst('Exception: ', '');

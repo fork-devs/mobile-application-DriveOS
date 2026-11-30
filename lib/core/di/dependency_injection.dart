@@ -729,6 +729,7 @@ void setupDependencies() {
         manageProducts: getIt<ManageInventoryProducts>(),
         apiClient: getIt<ApiClient>(),
         sessionStorage: getIt<SessionStorage>(),
+        manageQuotes: getIt<ManageQuotes>(),
       ),
     );
   }
