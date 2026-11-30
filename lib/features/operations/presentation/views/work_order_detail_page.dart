@@ -92,6 +92,28 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
     };
   }
 
+  static String _statusLabel(String status) {
+    return switch (status.toUpperCase()) {
+      'OPEN' => 'Open',
+      'RECEIVED' => 'Received',
+      'IN_DIAGNOSIS' || 'DIAGNOSIS' => 'In Diagnosis',
+      'QUOTED' => 'Quoted',
+      'APPROVED' => 'Approved',
+      'IN_PROGRESS' => 'In Progress',
+      'IN_QUALITY_CONTROL' => 'Quality Control',
+      'READY' => 'Ready',
+      'COMPLETED' => 'Completed',
+      'CLOSED' => 'Closed',
+      'CANCELED' || 'CANCELLED' => 'Canceled',
+      'REJECTED' => 'Rejected',
+      _ => status
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
+    };
+  }
+
   Future<void> _confirmCompleteOrder(
     BuildContext context,
     WorkOrderDetailViewModel vm,
@@ -220,7 +242,7 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(
-                                        order.status.toUpperCase(),
+                                        _statusLabel(order.status),
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w800,
@@ -685,7 +707,7 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    order.status.toUpperCase(),
+                                    _statusLabel(order.status),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w800,
                                       color: DriveOSColors.preventiveGreen,

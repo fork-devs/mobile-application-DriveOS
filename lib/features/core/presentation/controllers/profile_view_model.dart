@@ -98,24 +98,32 @@ class ProfileViewModel extends ChangeNotifier {
 
   /// Human-readable display label for the signed-in user's primary role.
   String get roleDisplay {
-    final upperRoles = roles.map((r) => r.toUpperCase()).toSet();
-    if (upperRoles.contains('SUPERADMIN') ||
-        upperRoles.contains('WORKSHOP_ADMIN') ||
-        upperRoles.contains('ADMIN_TALLER') ||
-        upperRoles.contains('OWNER')) {
+    final normalized = roles
+        .map((r) => r.toUpperCase().replaceFirst('ROLE_', '').trim())
+        .where((r) => r.isNotEmpty)
+        .toSet();
+    if (normalized.contains('SUPERADMIN') ||
+        normalized.contains('WORKSHOP_ADMIN') ||
+        normalized.contains('ADMIN_TALLER') ||
+        normalized.contains('OWNER')) {
       return 'Workshop Admin';
     }
-    if (upperRoles.contains('SERVICE_ADVISOR') ||
-        upperRoles.contains('ASESOR')) {
+    if (normalized.contains('SERVICE_ADVISOR') ||
+        normalized.contains('ASESOR')) {
       return 'Service Advisor';
     }
-    if (upperRoles.contains('TECHNICIAN') || upperRoles.contains('MECANICO')) {
+    if (normalized.contains('TECHNICIAN') || normalized.contains('MECANICO')) {
       return 'Technician';
     }
-    if (upperRoles.contains('CUSTOMER') || upperRoles.contains('CLIENTE')) {
+    if (normalized.contains('CUSTOMER') || normalized.contains('CLIENTE')) {
       return 'Customer';
     }
-    return roles.isNotEmpty ? roles.first : 'DriveOS User';
+    if (normalized.isEmpty) return 'DriveOS User';
+    return normalized.first
+        .split('_')
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0]}${w.substring(1).toLowerCase()}')
+        .join(' ');
   }
 
   /// Loads the unified profile context.
