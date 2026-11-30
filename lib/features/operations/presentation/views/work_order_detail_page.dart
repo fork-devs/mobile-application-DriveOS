@@ -450,19 +450,27 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                 task: task,
                                 viewModel: vm,
                                 readOnly: widget.readOnly,
+                                canExecute: vm.canExecuteTask(task),
                                 onTap: () =>
                                     _showTaskDetailSheet(context, vm, task.id),
                                 onStart: () => vm.startTask(task.id),
                                 onComplete: () => vm.completeTask(task.id),
-                                onReopen: () => vm.reopenTask(task.id),
                               ),
                             ),
 
-                          if (!widget.readOnly &&
-                              (vm.hasPendingSupplements ||
+                          if ((!widget.readOnly &&
+                                  vm.isSupervisorOrAdmin &&
+                                  vm.hasPendingSupplements) ||
+                              ((widget.readOnly ||
+                                      vm.isCustomerRole ||
+                                      vm.isSupervisorOrAdmin) &&
                                   vm.hasSentSupplements)) ...[
                             const SizedBox(height: 8),
-                            _SupplementsBanner(viewModel: vm),
+                            _SupplementsBanner(
+                              viewModel: vm,
+                              canSendToCustomer:
+                                  !widget.readOnly && vm.isSupervisorOrAdmin,
+                            ),
                           ],
 
                           const SizedBox(height: 16),
@@ -725,19 +733,19 @@ class _TaskCard extends StatelessWidget {
     required this.task,
     required this.viewModel,
     required this.readOnly,
+    required this.canExecute,
     required this.onTap,
     required this.onStart,
     required this.onComplete,
-    required this.onReopen,
   });
 
   final WorkOrderTask task;
   final WorkOrderDetailViewModel viewModel;
   final bool readOnly;
+  final bool canExecute;
   final VoidCallback onTap;
   final VoidCallback onStart;
   final VoidCallback onComplete;
-  final VoidCallback onReopen;
 
   @override
   Widget build(BuildContext context) {
@@ -912,67 +920,69 @@ class _TaskCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (!readOnly) ...[
+                if (!readOnly && !isCompleted && !canExecute) ...[
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (status == 'PENDING')
-                        OutlinedButton.icon(
-                          onPressed: onStart,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: DriveOSColors.primaryBlue,
-                            side: const BorderSide(
-                              color: DriveOSColors.primaryBlue,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                          label: Text(
-                            loc.translate('start_task'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Assigned to another technician',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
                         ),
-                      if (status == 'DOING')
-                        DriveOSLiquidButton(
-                          onPressed: onComplete,
-                          icon: Icons.check_rounded,
-                          label: loc.translate('complete_task'),
-                          height: 36,
-                          borderRadius: 10,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                      if (isCompleted)
-                        OutlinedButton.icon(
-                          onPressed: onReopen,
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                      ),
+                    ),
+                  ),
+                ] else if (!readOnly && !isCompleted && canExecute) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: status == 'PENDING'
+                        ? OutlinedButton.icon(
+                            onPressed: onStart,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: DriveOSColors.primaryBlue,
+                              side: const BorderSide(
+                                color: DriveOSColors.primaryBlue,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 16,
                             ),
+                            label: Text(
+                              loc.translate('start_task'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          )
+                        : DriveOSLiquidButton(
+                            onPressed: onComplete,
+                            icon: Icons.check_rounded,
+                            label: loc.translate('complete_task'),
+                            height: 36,
+                            borderRadius: 10,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                           ),
-                          icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: Text(
-                            loc.translate('reopen_task'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
                 ],
               ],
@@ -1135,9 +1145,13 @@ class _ApprovalBadge extends StatelessWidget {
 }
 
 class _SupplementsBanner extends StatelessWidget {
-  const _SupplementsBanner({required this.viewModel});
+  const _SupplementsBanner({
+    required this.viewModel,
+    required this.canSendToCustomer,
+  });
 
   final WorkOrderDetailViewModel viewModel;
+  final bool canSendToCustomer;
 
   @override
   Widget build(BuildContext context) {
@@ -1151,9 +1165,11 @@ class _SupplementsBanner extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Proposed Spare Parts',
-            style: TextStyle(
+          Text(
+            viewModel.hasSentSupplements
+                ? 'Additional Parts Pending Approval'
+                : 'Proposed Spare Parts',
+            style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: DriveOSColors.primaryBlue,
@@ -1164,7 +1180,7 @@ class _SupplementsBanner extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (viewModel.hasPendingSupplements)
+              if (canSendToCustomer && viewModel.hasPendingSupplements)
                 FilledButton.icon(
                   onPressed: () async {
                     final ok = await viewModel.sendSupplementsToCustomer();

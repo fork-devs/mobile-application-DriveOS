@@ -86,6 +86,41 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
   /// Resolved display names keyed by user or employee identifier.
   Map<String, String> mechanicNames = const {};
 
+  final Set<String> _currentEmployeeIds = {};
+
+  /// Whether the active user has supervisor, advisor, or admin privileges.
+  bool get isSupervisorOrAdmin {
+    final roles = sessionStorage?.roles;
+    if (roles == null || roles.isEmpty) return true;
+    return roles.any((r) {
+      final upper = r.toUpperCase();
+      return upper == 'SUPERADMIN' ||
+          upper == 'WORKSHOP_ADMIN' ||
+          upper == 'ADMIN_TALLER' ||
+          upper == 'SERVICE_ADVISOR' ||
+          upper == 'ASESOR';
+    });
+  }
+
+  /// Whether the active user is a customer.
+  bool get isCustomerRole {
+    final roles = sessionStorage?.roles;
+    if (roles == null || roles.isEmpty) return false;
+    return roles.any((r) {
+      final upper = r.toUpperCase();
+      return upper == 'CUSTOMER' || upper == 'CLIENTE';
+    });
+  }
+
+  /// Whether the active user can start or complete [task].
+  bool canExecuteTask(WorkOrderTask task) {
+    if (sessionStorage == null || isSupervisorOrAdmin) return true;
+    if (isCustomerRole) return false;
+    final assigned = task.assignedMechanicId;
+    if (assigned == null || assigned.isEmpty) return false;
+    return _currentEmployeeIds.contains(assigned);
+  }
+
   /// Returns a human-readable label for [mechanicId].
   String resolveMechanicLabel(String? mechanicId) {
     if (mechanicId == null || mechanicId.isEmpty) return 'Unassigned';
@@ -293,6 +328,31 @@ class WorkOrderDetailViewModel extends ChangeNotifier {
     );
 
     mechanicNames = resolved;
+
+    _currentEmployeeIds.clear();
+    final currentUserId = sessionStorage?.userId;
+    if (currentUserId != null && currentUserId.isNotEmpty) {
+      _currentEmployeeIds.add(currentUserId);
+      try {
+        final meRaw = await client.get(
+          ApiConstants.employees,
+          queryParameters: {'userId': currentUserId},
+        );
+        if (meRaw is Map<String, dynamic>) {
+          final empId = meRaw['id']?.toString();
+          if (empId != null && empId.isNotEmpty) {
+            _currentEmployeeIds.add(empId);
+            for (final m in mechanics) {
+              if (m.employeeId == empId && m.id.isNotEmpty) {
+                _currentEmployeeIds.add(m.id);
+              }
+            }
+          }
+        }
+      } catch (_) {
+        // Ignore if user has no employee profile.
+      }
+    }
   }
 
   /// Creates a task inside the active work order.
