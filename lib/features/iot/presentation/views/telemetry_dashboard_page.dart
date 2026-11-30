@@ -304,6 +304,7 @@ class _TelemetryDashboardPageState extends State<TelemetryDashboardPage>
                               builder: (_) => DtcDetailPage(
                                 alert: alert,
                                 vehicleLabel: vLabel,
+                                vehicle: vehicle,
                               ),
                             ),
                           );
