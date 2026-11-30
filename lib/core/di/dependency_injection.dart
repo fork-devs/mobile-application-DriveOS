@@ -710,6 +710,8 @@ void setupDependencies() {
     getIt.registerFactory<WorkOrdersViewModel>(
       () => WorkOrdersViewModel(
         manageWorkOrders: getIt<ManageWorkOrders>(),
+        getVehicles: getIt<GetVehicles>(),
+        getCustomers: getIt<GetCustomers>(),
         sessionStorage: getIt<SessionStorage>(),
         eventBus: getIt<DomainEventBus>(),
       ),

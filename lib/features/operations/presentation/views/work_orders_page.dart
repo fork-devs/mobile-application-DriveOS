@@ -262,6 +262,9 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
                       final order = orders[index];
                       return _WorkOrderCard(
                         order: order,
+                        vehicleTitle: vm.vehicleTitleFor(order),
+                        vehiclePlate: vm.vehiclePlateFor(order),
+                        customerLabel: vm.customerLabelFor(order),
                         onTap: () async {
                           await Navigator.of(context).push(
                             MaterialPageRoute<void>(
@@ -283,9 +286,18 @@ class _WorkOrdersPageState extends State<WorkOrdersPage>
 }
 
 class _WorkOrderCard extends StatelessWidget {
-  const _WorkOrderCard({required this.order, required this.onTap});
+  const _WorkOrderCard({
+    required this.order,
+    required this.vehicleTitle,
+    required this.vehiclePlate,
+    required this.customerLabel,
+    required this.onTap,
+  });
 
   final WorkOrder order;
+  final String vehicleTitle;
+  final String vehiclePlate;
+  final String customerLabel;
   final VoidCallback onTap;
 
   static Color _statusColor(String status) {
@@ -297,13 +309,24 @@ class _WorkOrderCard extends StatelessWidget {
     };
   }
 
+  static double _progressForStatus(String status) {
+    return switch (status.toUpperCase()) {
+      'COMPLETED' || 'CLOSED' => 1.0,
+      'IN_PROGRESS' || 'DIAGNOSIS' => 0.5,
+      'QUOTED' || 'APPROVED' => 0.25,
+      _ => 0.0,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final statusColor = _statusColor(order.status);
-    final totalAmount = order.items.fold<double>(
+    final itemsTotal = order.items.fold<double>(
       0.0,
       (sum, item) => sum + item.laborPrice,
     );
+    final totalAmount = order.totalAmount ?? itemsTotal;
+    final progress = _progressForStatus(order.status);
     final openedLabel = order.openedAt != null
         ? DateFormat('d MMM, HH:mm').format(order.openedAt!.toLocal())
         : null;
@@ -373,16 +396,70 @@ class _WorkOrderCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (vehicleTitle.isNotEmpty || vehiclePlate.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      vehicleTitle.isNotEmpty ? vehicleTitle : 'Vehicle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: DriveOSColors.graphiteText,
+                      ),
+                    ),
+                  ),
+                  if (vehiclePlate.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: DriveOSColors.warmNeutral,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: DriveOSColors.borderSlate),
+                      ),
+                      child: Text(
+                        vehiclePlate,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+            if (customerLabel.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                customerLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF475569),
+                ),
+              ),
+            ],
             if (order.diagnosis != null && order.diagnosis!.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
                 order.diagnosis!,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
+                  fontSize: 12.5,
+                  color: Color(0xFF64748B),
                 ),
               ),
             ],
@@ -396,6 +473,20 @@ class _WorkOrderCard extends StatelessWidget {
                 ),
               ),
             ],
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 4,
+                backgroundColor: const Color(0xFFF1F5F9),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  progress >= 1.0
+                      ? DriveOSColors.preventiveGreen
+                      : DriveOSColors.primaryBlue,
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
