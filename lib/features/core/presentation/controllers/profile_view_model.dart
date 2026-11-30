@@ -20,6 +20,9 @@ class ProfileViewModel extends ChangeNotifier {
   /// Whether profile data is currently loading.
   bool isLoading = false;
 
+  /// Whether a new avatar photo is currently uploading.
+  bool isUploadingImage = false;
+
   /// Latest error message, if any.
   String? errorMessage;
 
@@ -67,7 +70,53 @@ class ProfileViewModel extends ChangeNotifier {
   /// Resolved avatar image URL, if present.
   String? get profileImageUrl =>
       profileContext?.owner?.profileImageUrl ??
+      profileContext?.employee?.profileImageUrl ??
       profileContext?.customer?['profileImageUrl']?.toString();
+
+  /// Formatted identity document label for display.
+  String get documentDisplay {
+    final owner = profileContext?.owner;
+    if (owner != null && owner.documentNumber.isNotEmpty) {
+      return '${owner.documentType}: ${owner.documentNumber}';
+    }
+    final employee = profileContext?.employee;
+    if (employee != null && employee.documentNumber.isNotEmpty) {
+      return '${employee.documentType}: ${employee.documentNumber}';
+    }
+    final cust = profileContext?.customer;
+    final docNum = cust?['docNumber']?.toString() ?? '';
+    if (docNum.isNotEmpty) {
+      final docType = cust?['docType']?.toString() ?? 'DNI';
+      return '$docType: $docNum';
+    }
+    return '—';
+  }
+
+  /// Formatted contact phone label for display.
+  String get phoneDisplay =>
+      (phone != null && phone!.trim().isNotEmpty) ? phone!.trim() : '—';
+
+  /// Human-readable display label for the signed-in user's primary role.
+  String get roleDisplay {
+    final upperRoles = roles.map((r) => r.toUpperCase()).toSet();
+    if (upperRoles.contains('SUPERADMIN') ||
+        upperRoles.contains('WORKSHOP_ADMIN') ||
+        upperRoles.contains('ADMIN_TALLER') ||
+        upperRoles.contains('OWNER')) {
+      return 'Workshop Admin';
+    }
+    if (upperRoles.contains('SERVICE_ADVISOR') ||
+        upperRoles.contains('ASESOR')) {
+      return 'Service Advisor';
+    }
+    if (upperRoles.contains('TECHNICIAN') || upperRoles.contains('MECANICO')) {
+      return 'Technician';
+    }
+    if (upperRoles.contains('CUSTOMER') || upperRoles.contains('CLIENTE')) {
+      return 'Customer';
+    }
+    return roles.isNotEmpty ? roles.first : 'DriveOS User';
+  }
 
   /// Loads the unified profile context.
   Future<void> init() => refresh();
@@ -92,18 +141,18 @@ class ProfileViewModel extends ChangeNotifier {
   /// Uploads a new profile photo at [filePath].
   Future<bool> uploadProfileImage(String filePath) async {
     if (_uploadMyProfileImage == null) return false;
-    isLoading = true;
+    isUploadingImage = true;
     errorMessage = null;
     notifyListeners();
 
     try {
       profileContext = await _uploadMyProfileImage(filePath);
-      isLoading = false;
+      isUploadingImage = false;
       notifyListeners();
       return true;
     } catch (error) {
       errorMessage = error.toString().replaceFirst('Exception: ', '');
-      isLoading = false;
+      isUploadingImage = false;
       notifyListeners();
       return false;
     }
