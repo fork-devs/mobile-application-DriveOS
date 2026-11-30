@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_application_driveos/core/auth/mobile_role_scope.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
-import 'package:mobile_application_driveos/core/security/biometric_auth_service.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
@@ -18,7 +17,7 @@ import 'package:mobile_application_driveos/features/core/presentation/controller
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_logout_sheet.dart';
 
 /// Unified user profile screen displaying live backend identity, branch
-/// context, workshop settings, biometric security, and sign-out actions.
+/// context, workshop settings, and sign-out actions.
 class ProfilePage extends StatefulWidget {
   /// Optional injected [ProfileViewModel] for testing.
   final ProfileViewModel? viewModel;
@@ -33,18 +32,6 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   late final ProfileViewModel _viewModel;
   final ImagePicker _imagePicker = ImagePicker();
-  BiometricCapability _biometricCapability = BiometricCapability.none;
-  bool _biometricEnabled = false;
-
-  bool get _hasEnrolledBiometrics =>
-      _biometricCapability == BiometricCapability.fingerprintOnly ||
-      _biometricCapability == BiometricCapability.faceOnly ||
-      _biometricCapability == BiometricCapability.both;
-
-  IconData get _biometricIcon => switch (_biometricCapability) {
-    BiometricCapability.faceOnly => Icons.face_rounded,
-    _ => Icons.fingerprint_rounded,
-  };
 
   @override
   void initState() {
@@ -52,75 +39,7 @@ class _ProfilePageState extends State<ProfilePage> {
     _viewModel = widget.viewModel ?? getIt<ProfileViewModel>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _viewModel.init();
-      _loadBiometricState();
     });
-  }
-
-  Future<void> _loadBiometricState() async {
-    if (!getIt.isRegistered<BiometricAuthService>() ||
-        !getIt.isRegistered<SessionStorage>()) {
-      return;
-    }
-    final userId = getIt<SessionStorage>().userId ?? '';
-    if (userId.isEmpty) return;
-
-    final biometric = getIt<BiometricAuthService>();
-    final capability = await biometric.getCapability();
-    final hasBiometric =
-        capability == BiometricCapability.fingerprintOnly ||
-        capability == BiometricCapability.faceOnly ||
-        capability == BiometricCapability.both;
-    final enabled = hasBiometric
-        ? await biometric.isBiometricEnabledForUser(userId)
-        : false;
-    if (!mounted) return;
-    setState(() {
-      _biometricCapability = capability;
-      _biometricEnabled = enabled;
-    });
-  }
-
-  Future<void> _toggleBiometric(bool value) async {
-    if (!getIt.isRegistered<BiometricAuthService>() ||
-        !getIt.isRegistered<SessionStorage>()) {
-      return;
-    }
-    final userId = getIt<SessionStorage>().userId ?? '';
-    if (userId.isEmpty) return;
-
-    final biometric = getIt<BiometricAuthService>();
-    if (value) {
-      final reason = switch (_biometricCapability) {
-        BiometricCapability.fingerprintOnly =>
-          'Confirm your fingerprint to enable quick unlock',
-        BiometricCapability.faceOnly =>
-          'Confirm face recognition to enable quick unlock',
-        _ => 'Confirm your biometrics to enable quick unlock',
-      };
-      final result = await biometric.authenticate(reason: reason);
-      if (!mounted) return;
-      if (!result.isSuccess) {
-        DriveOSToast.show(
-          context,
-          result.message ??
-              AppLocalizations.of(context).translate('biometric_error_toast'),
-          type: DriveOSToastType.warning,
-        );
-        return;
-      }
-    }
-
-    await biometric.setBiometricEnabled(userId, value);
-    if (!mounted) return;
-    setState(() => _biometricEnabled = value);
-    final loc = AppLocalizations.of(context);
-    DriveOSToast.show(
-      context,
-      value
-          ? loc.translate('biometric_enabled_toast')
-          : loc.translate('biometric_disabled_toast'),
-      type: DriveOSToastType.success,
-    );
   }
 
   Future<void> _pickAndUploadAvatar(ImageSource source) async {
@@ -475,50 +394,6 @@ class _ProfilePageState extends State<ProfilePage> {
                                       '/operating-hours?branchId=${vm.activeBranchId}'
                                       '&workshopId=${vm.activeWorkshopId}',
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 14),
-                            ],
-
-                            // Security Card
-                            if (_hasEnrolledBiometrics) ...[
-                              _ProfileSectionCard(
-                                icon: _biometricIcon,
-                                title: loc.translate('security_section'),
-                                children: [
-                                  SwitchListTile.adaptive(
-                                    contentPadding: EdgeInsets.zero,
-                                    activeThumbColor: DriveOSColors.primaryBlue,
-                                    title: Text(
-                                      switch (_biometricCapability) {
-                                        BiometricCapability.fingerprintOnly =>
-                                          loc.translate(
-                                            'biometric_fingerprint_title',
-                                          ),
-                                        BiometricCapability.faceOnly =>
-                                          loc.translate('biometric_face_title'),
-                                        BiometricCapability.both =>
-                                          loc.translate('biometric_both_title'),
-                                        _ => loc.translate(
-                                          'biometric_default_title',
-                                        ),
-                                      },
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: DriveOSColors.graphiteText,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      loc.translate('biometric_subtitle'),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF64748B),
-                                      ),
-                                    ),
-                                    value: _biometricEnabled,
-                                    onChanged: _toggleBiometric,
                                   ),
                                 ],
                               ),
