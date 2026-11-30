@@ -725,6 +725,8 @@ void setupDependencies() {
         manageEvidences: getIt<ManageEvidencesAndSupplements>(),
         getVehicles: getIt<GetVehicles>(),
         getCustomers: getIt<GetCustomers>(),
+        manageEmployees: getIt<ManageEmployeeRegistrations>(),
+        manageProducts: getIt<ManageInventoryProducts>(),
       ),
     );
   }
