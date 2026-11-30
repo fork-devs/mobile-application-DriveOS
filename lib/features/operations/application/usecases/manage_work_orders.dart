@@ -14,6 +14,9 @@ class ManageWorkOrders {
     required String branchId,
     String? mechanicId,
     required String diagnosis,
+    String? appointmentId,
+    int? mileageIn,
+    List<String> entryInspectionImages = const [],
   }) {
     return _repository.openWorkOrder(
       customerId: customerId,
@@ -21,12 +24,24 @@ class ManageWorkOrders {
       branchId: branchId,
       mechanicId: mechanicId,
       diagnosis: diagnosis.trim(),
+      appointmentId: appointmentId,
+      mileageIn: mileageIn,
+      entryInspectionImages: entryInspectionImages,
     );
   }
 
-  /// Lists work orders, optionally filtered by [status].
-  Future<List<WorkOrder>> list({String? status}) =>
-      _repository.getWorkOrders(status: status);
+  /// Lists work orders, optionally filtered by [status], [branchId], and
+  /// [vehicleId].
+  Future<List<WorkOrder>> list({
+    String? status,
+    String? branchId,
+    String? vehicleId,
+  }) =>
+      _repository.getWorkOrders(
+        status: status,
+        branchId: branchId,
+        vehicleId: vehicleId,
+      );
 
   /// Lists work orders belonging to the authenticated customer.
   Future<List<WorkOrder>> listMine() => _repository.getMyWorkOrders();

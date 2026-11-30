@@ -32,7 +32,7 @@ class ServiceApi {
       ApiConstants.services,
       queryParameters: {'branchId': branchId},
     );
-    final list = response as List<dynamic>;
+    final list = response is List<dynamic> ? response : const <dynamic>[];
     return list
         .map(
           (item) => WorkshopServiceDto.fromJson(item as Map<String, dynamic>),

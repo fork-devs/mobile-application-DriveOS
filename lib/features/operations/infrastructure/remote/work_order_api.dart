@@ -11,6 +11,18 @@ class WorkOrderApi {
   /// Creates a [WorkOrderApi] backed by [_apiClient].
   const WorkOrderApi(this._apiClient);
 
+  List<dynamic> _extractList(dynamic response) {
+    if (response == null) return const [];
+    if (response is List<dynamic>) return response;
+    if (response is Map<String, dynamic>) {
+      for (final key in const ['content', 'items', 'data', 'results']) {
+        final value = response[key];
+        if (value is List<dynamic>) return value;
+      }
+    }
+    return const [];
+  }
+
   /// Opens a new work order.
   Future<WorkOrderDto> openWorkOrder({
     required String customerId,
@@ -18,6 +30,9 @@ class WorkOrderApi {
     required String branchId,
     String? mechanicId,
     required String diagnosis,
+    String? appointmentId,
+    int? mileageIn,
+    List<String> entryInspectionImages = const [],
   }) async {
     final response = await _apiClient.post(
       ApiConstants.workOrders,
@@ -27,18 +42,31 @@ class WorkOrderApi {
         'branchId': branchId,
         'mechanicId': ?mechanicId,
         'diagnosis': diagnosis,
+        'appointmentId': ?appointmentId,
+        'mileageIn': ?mileageIn,
+        if (entryInspectionImages.isNotEmpty)
+          'entryInspectionImages': entryInspectionImages,
       },
     );
     return WorkOrderDto.fromJson(response as Map<String, dynamic>);
   }
 
-  /// Lists work orders in the tenant, optionally filtered by [status].
-  Future<List<WorkOrderDto>> getWorkOrders({String? status}) async {
+  /// Lists work orders in the tenant, optionally filtered by [status],
+  /// [branchId], and [vehicleId].
+  Future<List<WorkOrderDto>> getWorkOrders({
+    String? status,
+    String? branchId,
+    String? vehicleId,
+  }) async {
     final response = await _apiClient.get(
       ApiConstants.workOrders,
-      queryParameters: {'status': ?status},
+      queryParameters: {
+        'status': ?status,
+        'branchId': ?branchId,
+        'vehicleId': ?vehicleId,
+      },
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map((item) => WorkOrderDto.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -47,7 +75,7 @@ class WorkOrderApi {
   /// Lists work orders belonging to the authenticated customer (`/me`).
   Future<List<WorkOrderDto>> getMyWorkOrders() async {
     final response = await _apiClient.get(ApiConstants.workOrdersMe);
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map((item) => WorkOrderDto.fromJson(item as Map<String, dynamic>))
         .toList();

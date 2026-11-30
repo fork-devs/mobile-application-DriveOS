@@ -68,7 +68,9 @@ class WorkOrdersViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      orders = await _manageWorkOrders.list();
+      orders = await _manageWorkOrders.list(
+        branchId: activeBranchId.isEmpty ? null : activeBranchId,
+      );
       isLoading = false;
       notifyListeners();
     } catch (error) {
@@ -84,6 +86,9 @@ class WorkOrdersViewModel extends ChangeNotifier {
     required String vehicleId,
     required String diagnosis,
     String? mechanicId,
+    String? appointmentId,
+    int? mileageIn,
+    List<String> entryInspectionImages = const [],
   }) async {
     if (activeBranchId.isEmpty) {
       errorMessage = 'Please select an active branch first.';
@@ -102,6 +107,9 @@ class WorkOrdersViewModel extends ChangeNotifier {
         branchId: activeBranchId,
         mechanicId: mechanicId,
         diagnosis: diagnosis,
+        appointmentId: appointmentId,
+        mileageIn: mileageIn,
+        entryInspectionImages: entryInspectionImages,
       );
       orders = [created, ...orders];
       isLoading = false;
