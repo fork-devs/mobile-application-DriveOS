@@ -45,8 +45,6 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
       widget.viewModel.tasks.where((t) => t.id == widget.taskId).firstOrNull;
 
   Future<void> _editDescription(WorkOrderTask task) async {
-    final controller = TextEditingController(text: task.description);
-    final formKey = GlobalKey<FormState>();
     final updated = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -54,120 +52,8 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 12,
-            bottom: MediaQuery.viewInsetsOf(ctx).bottom + 24,
-          ),
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: DriveOSColors.primaryBlue.withAlpha(20),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.edit_outlined,
-                        color: DriveOSColors.primaryBlue,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Edit Task',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: DriveOSColors.graphiteText,
-                            ),
-                          ),
-                          Text(
-                            'Update task description',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(Icons.close_rounded),
-                      color: const Color(0xFF64748B),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: controller,
-                  maxLines: 3,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: 'Description',
-                    filled: true,
-                    fillColor: DriveOSColors.warmNeutral,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                        color: DriveOSColors.borderSlate,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                        color: DriveOSColors.borderSlate,
-                      ),
-                    ),
-                  ),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Required' : null,
-                ),
-                const SizedBox(height: 18),
-                DriveOSLiquidButton(
-                  expand: true,
-                  height: 48,
-                  borderRadius: 14,
-                  icon: Icons.check_rounded,
-                  label: 'Save Changes',
-                  onPressed: () {
-                    if (!formKey.currentState!.validate()) return;
-                    Navigator.of(ctx).pop(controller.text.trim());
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      builder: (ctx) => _EditTaskSheetContent(initialDescription: task.description),
     );
-    controller.dispose();
     if (updated == null || updated.isEmpty || updated == task.description) {
       return;
     }
@@ -1275,6 +1161,148 @@ class _TaskApprovalBadge extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w700,
           color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _EditTaskSheetContent extends StatefulWidget {
+  const _EditTaskSheetContent({required this.initialDescription});
+
+  final String initialDescription;
+
+  @override
+  State<_EditTaskSheetContent> createState() => _EditTaskSheetContentState();
+}
+
+class _EditTaskSheetContentState extends State<_EditTaskSheetContent> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialDescription);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 12,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: DriveOSColors.primaryBlue.withAlpha(20),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.edit_outlined,
+                      color: DriveOSColors.primaryBlue,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Edit Task',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: DriveOSColors.graphiteText,
+                          ),
+                        ),
+                        Text(
+                          'Update task description',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                    color: const Color(0xFF64748B),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _controller,
+                maxLines: 3,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Description',
+                  filled: true,
+                  fillColor: DriveOSColors.warmNeutral,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: DriveOSColors.borderSlate,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: DriveOSColors.borderSlate,
+                    ),
+                  ),
+                ),
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? 'Required' : null,
+              ),
+              const SizedBox(height: 18),
+              DriveOSLiquidButton(
+                expand: true,
+                height: 48,
+                borderRadius: 14,
+                icon: Icons.check_rounded,
+                label: 'Save Changes',
+                onPressed: () {
+                  if (!_formKey.currentState!.validate()) return;
+                  Navigator.of(context).pop(_controller.text.trim());
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
