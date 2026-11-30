@@ -18,6 +18,7 @@ import 'package:mobile_application_driveos/features/auth/presentation/widgets/au
 import 'package:mobile_application_driveos/features/operations/application/operations_application.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_order_detail_view_model.dart';
+import 'package:mobile_application_driveos/features/operations/presentation/widgets/spare_part_picker_sheet.dart';
 
 /// Detailed view of a single work order showing tasks, status transitions, and
 /// vehicle photographic evidences.
@@ -157,9 +158,11 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
           backgroundColor: DriveOSColors.warmNeutral,
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
-              title: order?.number ?? loc.translate('work_order_detail'),
+              title: (order?.title != null && order!.title!.isNotEmpty)
+                  ? order.title!
+                  : (order?.number ?? loc.translate('work_order_detail')),
               subtitle: (order?.title != null && order!.title!.isNotEmpty)
-                  ? order.title
+                  ? '${order.number}${headerSubtitle != null ? ' · $headerSubtitle' : ''}'
                   : headerSubtitle,
               showBackButton: true,
             ),
@@ -338,27 +341,6 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                     style: const TextStyle(
                                       fontSize: 13.5,
                                       height: 1.4,
-                                      color: DriveOSColors.graphiteText,
-                                    ),
-                                  ),
-                                ],
-                                if (order.title != null &&
-                                    order.title!.isNotEmpty) ...[
-                                  const Divider(height: 18),
-                                  const Text(
-                                    'Title',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    order.title!,
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
                                       color: DriveOSColors.graphiteText,
                                     ),
                                   ),
@@ -1368,19 +1350,6 @@ class _TaskDetailSheet extends StatefulWidget {
 
 class _TaskDetailSheetState extends State<_TaskDetailSheet> {
   bool _isBusy = false;
-  bool _showAddProduct = false;
-  String? _selectedProductId;
-  final _qtyController = TextEditingController(text: '1');
-  final _manualProductController = TextEditingController();
-  final _manualPriceController = TextEditingController();
-
-  @override
-  void dispose() {
-    _qtyController.dispose();
-    _manualProductController.dispose();
-    _manualPriceController.dispose();
-    super.dispose();
-  }
 
   WorkOrderTask? get _currentTask =>
       widget.viewModel.tasks.where((t) => t.id == widget.taskId).firstOrNull;
@@ -1546,48 +1515,46 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
     );
   }
 
-  Future<void> _submitAddProduct(WorkOrderTask task) async {
-    final qty = int.tryParse(_qtyController.text.trim()) ?? 1;
-    if (qty < 1) return;
-
-    String? productId = _selectedProductId;
-    double unitPrice = 0;
-
-    if (widget.viewModel.branchProducts.isNotEmpty) {
-      final selected = widget.viewModel.branchProducts
-          .where((p) => p.id == productId)
-          .firstOrNull;
-      if (selected == null) return;
-      productId = selected.id;
-      unitPrice = selected.salePrice;
-    } else {
-      productId = _manualProductController.text.trim();
-      unitPrice = double.tryParse(_manualPriceController.text.trim()) ?? 0;
-      if (productId.isEmpty) return;
-    }
-
-    setState(() => _isBusy = true);
-    final ok = await widget.viewModel.addTaskProduct(
-      taskId: task.id,
-      productId: productId,
-      quantity: qty,
-      unitPrice: unitPrice,
+  Future<void> _openSparePartPicker(WorkOrderTask task) async {
+    final attachedIds = task.products.map((p) => p.productId).toSet();
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => SparePartPickerSheet(
+        loadProducts: () async {
+          if (widget.viewModel.branchProducts.isNotEmpty) {
+            return widget.viewModel.branchProducts;
+          }
+          final branchId = widget.viewModel.order?.branchId ??
+              widget.viewModel.sessionStorage?.activeBranchId ??
+              '';
+          if (widget.viewModel.manageProducts != null &&
+              branchId.isNotEmpty) {
+            final loaded = await widget.viewModel.manageProducts!.listByBranch(
+              branchId: branchId,
+            );
+            widget.viewModel.branchProducts = loaded;
+            return loaded;
+          }
+          return widget.viewModel.branchProducts;
+        },
+        attachedProductIds: attachedIds,
+        onDispatch: (product, quantity) async {
+          final ok = await widget.viewModel.addTaskProduct(
+            taskId: task.id,
+            productId: product.id,
+            quantity: quantity,
+            unitPrice: product.salePrice,
+          );
+          if (ok) return null;
+          return widget.viewModel.errorMessage ?? 'Could not add spare part';
+        },
+      ),
     );
-    if (!mounted) return;
-    setState(() {
-      _isBusy = false;
-      if (ok) {
-        _showAddProduct = false;
-        _qtyController.text = '1';
-      }
-    });
-    if (!ok) {
-      DriveOSToast.show(
-        context,
-        widget.viewModel.errorMessage ?? 'Could not add spare part',
-        type: DriveOSToastType.error,
-      );
-    }
   }
 
   @override
@@ -1601,11 +1568,6 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
         final task = _currentTask;
         if (task == null) {
           return const SizedBox.shrink();
-        }
-
-        final catalogProducts = widget.viewModel.branchProducts;
-        if (_selectedProductId == null && catalogProducts.isNotEmpty) {
-          _selectedProductId = catalogProducts.first.id;
         }
 
         return SafeArea(
@@ -1801,108 +1763,33 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                         TextButton.icon(
                           onPressed: _isBusy
                               ? null
-                              : () => setState(
-                                    () => _showAddProduct = !_showAddProduct,
-                                  ),
-                          icon: Icon(
-                            _showAddProduct
-                                ? Icons.close_rounded
-                                : Icons.add_rounded,
-                            size: 18,
+                              : () => _openSparePartPicker(task),
+                          style: TextButton.styleFrom(
+                            foregroundColor: DriveOSColors.primaryBlue,
+                            backgroundColor:
+                                DriveOSColors.primaryBlue.withAlpha(18),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                           ),
-                          label: Text(_showAddProduct ? 'Cancel' : 'Add part'),
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text(
+                            'Add part',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                     ],
                   ),
-                  if (_showAddProduct && !widget.readOnly) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: DriveOSColors.warmNeutral,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: DriveOSColors.borderSlate),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (catalogProducts.isNotEmpty)
-                            DropdownButtonFormField<String>(
-                              initialValue: _selectedProductId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Product',
-                                border: OutlineInputBorder(),
-                                filled: true,
-                                fillColor: Colors.white,
-                              ),
-                              items: catalogProducts
-                                  .map(
-                                    (p) => DropdownMenuItem<String>(
-                                      value: p.id,
-                                      child: Text(
-                                        '${p.name} (S/ ${moneyFmt.format(p.salePrice)})',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (val) =>
-                                  setState(() => _selectedProductId = val),
-                            )
-                          else ...[
-                            TextField(
-                              controller: _manualProductController,
-                              decoration: const InputDecoration(
-                                labelText: 'Product ID',
-                                border: OutlineInputBorder(),
-                                filled: true,
-                                fillColor: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _manualPriceController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'Unit price (S/)',
-                                border: OutlineInputBorder(),
-                                filled: true,
-                                fillColor: Colors.white,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _qtyController,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Quantity',
-                                    border: OutlineInputBorder(),
-                                    filled: true,
-                                    fillColor: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              FilledButton(
-                                onPressed: _isBusy
-                                    ? null
-                                    : () => _submitAddProduct(task),
-                                child: const Text('Add'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  const SizedBox(height: 8),
                   if (task.products.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 6),
