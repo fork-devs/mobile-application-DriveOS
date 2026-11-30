@@ -31,16 +31,22 @@ class IotApi {
     return const [];
   }
 
-  /// Registers a new OBD2 dongle for [branchId].
+  /// Registers a new OBD2 dongle for [branchId] with at least one identifier.
   Future<Obd2DeviceDto> createDevice({
     required String branchId,
-    required String macAddress,
+    String? macAddress,
+    String? serialNumber,
+    String? imei,
   }) async {
     final response = await _apiClient.post(
       ApiConstants.obd2Devices,
       body: {
         'branchId': branchId,
-        'macAddress': macAddress,
+        if (serialNumber != null && serialNumber.isNotEmpty)
+          'serialNumber': serialNumber,
+        if (macAddress != null && macAddress.isNotEmpty)
+          'macAddress': macAddress,
+        if (imei != null && imei.isNotEmpty) 'imei': imei,
       },
     );
     return Obd2DeviceDto.fromJson(response as Map<String, dynamic>);

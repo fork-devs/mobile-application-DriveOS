@@ -5,10 +5,13 @@ import 'package:mobile_application_driveos/features/iot/domain/model/entities/te
 /// diagnostics, and simulator controls.
 abstract interface class IotRepository {
   // OBD2 Devices
-  /// Registers a new OBD2 dongle for [branchId] with [macAddress].
+  /// Registers a new OBD2 dongle for [branchId] with at least one identifier
+  /// ([serialNumber], [macAddress], or [imei]).
   Future<Obd2Device> createDevice({
     required String branchId,
-    required String macAddress,
+    String? macAddress,
+    String? serialNumber,
+    String? imei,
   });
 
   /// Lists OBD2 devices filtered optionally by [branchId] and [status].
