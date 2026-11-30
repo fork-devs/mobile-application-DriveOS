@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
-import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
+import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
+import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_orders_view_model.dart';
 
 /// Dedicated form page for opening a new workshop work order.
@@ -27,6 +32,82 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
   final _vehicleController = TextEditingController();
   final _mechanicController = TextEditingController();
   final _diagnosisController = TextEditingController();
+  final _mileageController = TextEditingController();
+
+  List<Customer> _customers = const [];
+  List<Vehicle> _vehicles = const [];
+  List<EmployeeRegistration> _mechanics = const [];
+  String? _selectedCustomerId;
+  String? _selectedVehicleId;
+  String? _selectedMechanicId;
+  bool _isCatalogLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCatalogs();
+  }
+
+  Future<void> _loadCatalogs() async {
+    final hasCustomers = getIt.isRegistered<GetCustomers>();
+    final hasVehicles = getIt.isRegistered<GetVehicles>();
+    final hasEmployees = getIt.isRegistered<ManageEmployeeRegistrations>();
+    if (!hasCustomers && !hasVehicles && !hasEmployees) return;
+
+    setState(() => _isCatalogLoading = true);
+    try {
+      final branchId = widget.viewModel.activeBranchId;
+      final customersFuture = hasCustomers
+          ? getIt<GetCustomers>()().catchError((_) => <Customer>[])
+          : Future.value(<Customer>[]);
+      final vehiclesFuture = hasVehicles
+          ? getIt<GetVehicles>()().catchError((_) => <Vehicle>[])
+          : Future.value(<Vehicle>[]);
+      final mechanicsFuture = hasEmployees && branchId.isNotEmpty
+          ? getIt<ManageEmployeeRegistrations>()
+              .list(branchId: branchId, status: 'APPROVED')
+              .catchError((_) => <EmployeeRegistration>[])
+          : Future.value(<EmployeeRegistration>[]);
+
+      final results = await Future.wait([
+        customersFuture,
+        vehiclesFuture,
+        mechanicsFuture,
+      ]);
+      if (!mounted) return;
+      final customers = results[0] as List<Customer>;
+      final vehicles = results[1] as List<Vehicle>;
+      final mechanics = results[2] as List<EmployeeRegistration>;
+
+      final firstCustomerId =
+          customers.isNotEmpty ? customers.first.id : null;
+      final matchingVehicles = firstCustomerId == null
+          ? vehicles
+          : vehicles.where((v) => v.customerId == firstCustomerId).toList();
+
+      setState(() {
+        _customers = customers;
+        _vehicles = vehicles;
+        _mechanics = mechanics;
+        _selectedCustomerId = firstCustomerId;
+        _selectedVehicleId = matchingVehicles.isNotEmpty
+            ? matchingVehicles.first.id
+            : (vehicles.isNotEmpty ? vehicles.first.id : null);
+        _isCatalogLoading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isCatalogLoading = false);
+      }
+    }
+  }
+
+  List<Vehicle> get _vehiclesForSelectedCustomer {
+    if (_selectedCustomerId == null || _customers.isEmpty) return _vehicles;
+    final filtered =
+        _vehicles.where((v) => v.customerId == _selectedCustomerId).toList();
+    return filtered.isNotEmpty ? filtered : _vehicles;
+  }
 
   @override
   void dispose() {
@@ -34,17 +115,32 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
     _vehicleController.dispose();
     _mechanicController.dispose();
     _diagnosisController.dispose();
+    _mileageController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final mechanic = _mechanicController.text.trim();
+    final customerId = _customers.isNotEmpty
+        ? (_selectedCustomerId ?? '')
+        : _customerController.text.trim();
+    final vehicleId = _vehicles.isNotEmpty
+        ? (_selectedVehicleId ?? '')
+        : _vehicleController.text.trim();
+    final mechanic = _mechanics.isNotEmpty
+        ? _selectedMechanicId
+        : (_mechanicController.text.trim().isEmpty
+            ? null
+            : _mechanicController.text.trim());
+    final mileageRaw = _mileageController.text.trim();
+    final mileageIn = mileageRaw.isEmpty ? null : int.tryParse(mileageRaw);
+
     final ok = await widget.viewModel.openOrder(
-      customerId: _customerController.text.trim(),
-      vehicleId: _vehicleController.text.trim(),
+      customerId: customerId,
+      vehicleId: vehicleId,
       diagnosis: _diagnosisController.text.trim(),
-      mechanicId: mechanic.isEmpty ? null : mechanic,
+      mechanicId: mechanic,
+      mileageIn: mileageIn,
     );
     if (ok && mounted) {
       DriveOSToast.show(
@@ -64,6 +160,7 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
       listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
+        final scopedVehicles = _vehiclesForSelectedCustomer;
 
         return Scaffold(
           backgroundColor: DriveOSColors.warmNeutral,
@@ -76,35 +173,150 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
             body: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
                 children: [
-                  TextFormField(
-                    controller: _customerController,
-                    decoration: const InputDecoration(labelText: 'Customer ID'),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _vehicleController,
-                    decoration: const InputDecoration(labelText: 'Vehicle ID'),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _mechanicController,
-                    decoration: const InputDecoration(
-                      labelText: 'Mechanic ID (optional)',
+                  if (_isCatalogLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(minHeight: 2),
                     ),
-                  ),
+                  if (_customers.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedCustomerId,
+                      isExpanded: true,
+                      decoration: authInputDecoration(
+                        hintText: 'Select customer',
+                        prefixIcon: Icons.person_outline_rounded,
+                      ).copyWith(labelText: 'Customer'),
+                      items: _customers
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: c.id,
+                              child: Text(
+                                '${c.fullName} · ${c.docNumber}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedCustomerId = value;
+                          final nextVehicles = _vehiclesForSelectedCustomer;
+                          _selectedVehicleId = nextVehicles.isNotEmpty
+                              ? nextVehicles.first.id
+                              : null;
+                        });
+                      },
+                    )
+                  else
+                    TextFormField(
+                      controller: _customerController,
+                      decoration: authInputDecoration(
+                        hintText: 'Customer ID',
+                        prefixIcon: Icons.person_outline_rounded,
+                      ).copyWith(labelText: 'Customer ID'),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Required' : null,
+                    ),
+                  const SizedBox(height: 14),
+                  if (scopedVehicles.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      initialValue: scopedVehicles.any(
+                        (v) => v.id == _selectedVehicleId,
+                      )
+                          ? _selectedVehicleId
+                          : scopedVehicles.first.id,
+                      isExpanded: true,
+                      decoration: authInputDecoration(
+                        hintText: 'Select vehicle',
+                        prefixIcon: Icons.directions_car_outlined,
+                      ).copyWith(labelText: 'Vehicle'),
+                      items: scopedVehicles
+                          .map(
+                            (v) => DropdownMenuItem(
+                              value: v.id,
+                              child: Text(
+                                '${v.plate} · ${v.brand} ${v.model}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        setState(() => _selectedVehicleId = value);
+                      },
+                    )
+                  else
+                    TextFormField(
+                      controller: _vehicleController,
+                      decoration: authInputDecoration(
+                        hintText: 'Vehicle ID',
+                        prefixIcon: Icons.directions_car_outlined,
+                      ).copyWith(labelText: 'Vehicle ID'),
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Required' : null,
+                    ),
+                  const SizedBox(height: 14),
+                  if (_mechanics.isNotEmpty)
+                    DropdownButtonFormField<String?>(
+                      initialValue: _selectedMechanicId,
+                      isExpanded: true,
+                      decoration: authInputDecoration(
+                        hintText: 'Unassigned (Optional)',
+                        prefixIcon: Icons.engineering_outlined,
+                      ).copyWith(labelText: 'Lead Mechanic (Optional)'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Unassigned'),
+                        ),
+                        ..._mechanics.map(
+                          (m) => DropdownMenuItem<String?>(
+                            value: m.employeeId,
+                            child: Text(
+                              '${m.specialityName} (${m.role})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedMechanicId = value);
+                      },
+                    )
+                  else
+                    TextFormField(
+                      controller: _mechanicController,
+                      decoration: authInputDecoration(
+                        hintText: 'Mechanic ID (optional)',
+                        prefixIcon: Icons.engineering_outlined,
+                      ).copyWith(labelText: 'Mechanic ID (optional)'),
+                    ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _diagnosisController,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Diagnosis'),
+                    decoration: authInputDecoration(
+                      hintText: 'Describe initial vehicle issue or DTC',
+                      prefixIcon: Icons.assignment_outlined,
+                    ).copyWith(labelText: 'Diagnosis'),
                     validator: (v) =>
                         v == null || v.trim().isEmpty ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _mileageController,
+                    keyboardType: TextInputType.number,
+                    decoration: authInputDecoration(
+                      hintText: 'e.g. 45200 (Optional)',
+                      prefixIcon: Icons.speed_rounded,
+                    ).copyWith(labelText: 'Mileage In (km, Optional)'),
+                    validator: (v) {
+                      final trimmed = v?.trim() ?? '';
+                      if (trimmed.isEmpty) return null;
+                      return int.tryParse(trimmed) == null ? 'Invalid' : null;
+                    },
                   ),
                   if (vm.errorMessage != null) ...[
                     const SizedBox(height: 12),
@@ -117,10 +329,23 @@ class _CreateWorkOrderPageState extends State<CreateWorkOrderPage> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  DriveOSPrimaryPillButton(
-                    label: loc.translate('create_work_order_cta'),
-                    onPressed: vm.isLoading ? null : _submit,
-                  ),
+                  if (vm.isLoading)
+                    SizedBox(
+                      height: 48,
+                      child: Center(
+                        child: DriveOSInlineProgress(
+                          label: loc.translate('create_work_order_cta'),
+                        ),
+                      ),
+                    )
+                  else
+                    DriveOSLiquidButton(
+                      label: loc.translate('create_work_order_cta'),
+                      expand: true,
+                      height: 48,
+                      borderRadius: 14,
+                      onPressed: _submit,
+                    ),
                 ],
               ),
             ),

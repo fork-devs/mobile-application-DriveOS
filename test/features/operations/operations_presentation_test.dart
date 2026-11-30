@@ -13,7 +13,12 @@ import 'package:mobile_application_driveos/features/operations/presentation/view
 
 class _FakeOperationsRepository implements OperationsRepository {
   @override
-  Future<List<WorkOrder>> getWorkOrders({String? status}) async => [
+  Future<List<WorkOrder>> getWorkOrders({
+    String? status,
+    String? branchId,
+    String? vehicleId,
+  }) async =>
+      [
         WorkOrder(
           orderId: 'wo-1',
           number: 'WO-2026-0001',

@@ -46,6 +46,9 @@ class _FakeOperationsRepository implements OperationsRepository {
     required String branchId,
     String? mechanicId,
     required String diagnosis,
+    String? appointmentId,
+    int? mileageIn,
+    List<String> entryInspectionImages = const [],
   }) async {
     openWorkOrderCalled = true;
     return WorkOrder(
@@ -57,7 +60,12 @@ class _FakeOperationsRepository implements OperationsRepository {
   }
 
   @override
-  Future<List<WorkOrder>> getWorkOrders({String? status}) async => const [];
+  Future<List<WorkOrder>> getWorkOrders({
+    String? status,
+    String? branchId,
+    String? vehicleId,
+  }) async =>
+      const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

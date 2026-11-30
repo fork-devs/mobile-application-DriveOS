@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
+import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_empty_state.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_liquid_button.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_photo_gallery_viewer.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_top_progress_bar.dart';
 import 'package:mobile_application_driveos/features/auth/presentation/widgets/auth_scaffold.dart';
+import 'package:mobile_application_driveos/features/operations/application/operations_application.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/controllers/work_order_detail_view_model.dart';
 
@@ -46,55 +50,14 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
   }
 
   Future<void> _showAddTaskDialog() async {
-    final serviceController = TextEditingController();
-    final descController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context).translate('add_task')),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: serviceController,
-                decoration: const InputDecoration(labelText: 'Service ID'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: descController,
-                decoration: const InputDecoration(labelText: 'Description'),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(AppLocalizations.of(context).translate('cancel')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final ok = await _viewModel.addTask(
-                serviceId: serviceController.text,
-                description: descController.text,
-              );
-              if (ok && dialogContext.mounted) {
-                Navigator.of(dialogContext).pop();
-              }
-            },
-            child: Text(AppLocalizations.of(context).translate('save')),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (_) => _AddTaskSheetContent(viewModel: _viewModel),
     );
   }
 
@@ -390,6 +353,206 @@ class _TaskCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _AddTaskSheetContent extends StatefulWidget {
+  const _AddTaskSheetContent({required this.viewModel});
+
+  final WorkOrderDetailViewModel viewModel;
+
+  @override
+  State<_AddTaskSheetContent> createState() => _AddTaskSheetContentState();
+}
+
+class _AddTaskSheetContentState extends State<_AddTaskSheetContent> {
+  final _serviceController = TextEditingController();
+  final _descController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  List<WorkshopService> _services = const [];
+  String? _selectedServiceId;
+  bool _isLoadingServices = false;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBranchServices();
+  }
+
+  Future<void> _loadBranchServices() async {
+    if (!getIt.isRegistered<ManageWorkshopServices>()) return;
+    final branchId = widget.viewModel.order?.branchId ??
+        (getIt.isRegistered<SessionStorage>()
+            ? getIt<SessionStorage>().activeBranchId
+            : null);
+    if (branchId == null || branchId.isEmpty) return;
+
+    setState(() => _isLoadingServices = true);
+    try {
+      final list = await getIt<ManageWorkshopServices>().listByBranch(branchId);
+      if (!mounted) return;
+      setState(() {
+        _services = list;
+        _selectedServiceId = list.isNotEmpty ? list.first.id : null;
+        _isLoadingServices = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingServices = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _serviceController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSaving) return;
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+
+    final serviceId = _services.isNotEmpty
+        ? (_selectedServiceId ?? '')
+        : _serviceController.text.trim();
+    final ok = await widget.viewModel.addTask(
+      serviceId: serviceId,
+      description: _descController.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    if (ok) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          loc.translate('add_task'),
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: DriveOSColors.graphiteText,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Assign a catalog service to this work order',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: DriveOSColors.primaryBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (_isLoadingServices)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+              if (_services.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedServiceId,
+                  isExpanded: true,
+                  decoration: authInputDecoration(
+                    hintText: 'Select service',
+                    prefixIcon: Icons.home_repair_service_outlined,
+                  ).copyWith(labelText: 'Service'),
+                  items: _services
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s.id,
+                          child: Text(
+                            '${s.name} · S/ ${s.price.toStringAsFixed(2)}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() => _selectedServiceId = value);
+                  },
+                )
+              else
+                TextFormField(
+                  controller: _serviceController,
+                  decoration: authInputDecoration(
+                    hintText: 'Service ID',
+                    prefixIcon: Icons.home_repair_service_outlined,
+                  ).copyWith(labelText: 'Service ID'),
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Required' : null,
+                ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descController,
+                maxLines: 2,
+                decoration: authInputDecoration(
+                  hintText: 'Work instructions or observations',
+                  prefixIcon: Icons.notes_rounded,
+                ).copyWith(labelText: 'Description'),
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? 'Required' : null,
+              ),
+              const SizedBox(height: 18),
+              if (_isSaving)
+                SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: DriveOSInlineProgress(
+                      label: loc.translate('save'),
+                    ),
+                  ),
+                )
+              else
+                DriveOSLiquidButton(
+                  label: loc.translate('save'),
+                  expand: true,
+                  height: 48,
+                  borderRadius: 14,
+                  onPressed: _submit,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
