@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 
@@ -34,6 +35,7 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final healthyVehicles =
         (activeVehiclesCount - activeDtcAlertsCount.clamp(0, activeVehiclesCount))
             .clamp(0, activeVehiclesCount);
@@ -53,25 +55,25 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
     final segments = <_RingSegment>[
       if (healthyVehicles > 0)
         _RingSegment(
-          label: 'Healthy Vehicles',
+          label: loc.translate('healthy_vehicles_label'),
           count: healthyVehicles,
           color: DriveOSColors.secondaryTeal,
         ),
       if (activeDtcAlertsCount > 0)
         _RingSegment(
-          label: 'DTC Alerts',
+          label: loc.translate('dtc_alerts_label'),
           count: activeDtcAlertsCount,
           color: DriveOSColors.severityCrimson,
         ),
       if (activeWorkOrdersCount > 0)
         _RingSegment(
-          label: 'Active Orders',
+          label: loc.translate('active_orders_label'),
           count: activeWorkOrdersCount,
           color: DriveOSColors.primaryBlue,
         ),
       if (pendingQuotesCount > 0)
         _RingSegment(
-          label: 'Pending Quotes',
+          label: loc.translate('pending_quotes_label'),
           count: pendingQuotesCount,
           color: DriveOSColors.severityAmber,
         ),
@@ -87,9 +89,9 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Fleet & Service Overview',
-            style: TextStyle(
+          Text(
+            loc.translate('fleet_overview_title'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: DriveOSColors.graphiteText,
@@ -98,8 +100,8 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             totalSignals == 0
-                ? 'No active signals yet'
-                : '$totalSignals live signals across your vehicles',
+                ? loc.translate('no_active_signals')
+                : '$totalSignals ${loc.translate('live_signals_suffix')}',
             style: TextStyle(
               fontSize: 12,
               color: DriveOSColors.graphiteText.withValues(alpha: 0.6),
@@ -126,7 +128,7 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Health',
+                          loc.translate('health_label'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -144,7 +146,7 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
               Expanded(
                 child: segments.isEmpty
                     ? Text(
-                        'Register a vehicle or book a service to see live metrics.',
+                        loc.translate('register_vehicle_metrics_hint'),
                         style: TextStyle(
                           fontSize: 12.5,
                           color: DriveOSColors.graphiteText.withValues(
@@ -293,9 +295,9 @@ class CustomerWorkOrderSpendingChart extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Service Investment',
-                style: TextStyle(
+              Text(
+                AppLocalizations.of(context).translate('service_investment_title'),
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: DriveOSColors.graphiteText,

@@ -43,12 +43,13 @@ class CustomerUpcomingAppointmentCard extends StatelessWidget {
         statusColor = DriveOSColors.primaryBlue;
     }
 
+    final loc = AppLocalizations.of(context);
     final branchTitle = branch != null
         ? '${branch!.displayTitle} · ${branch!.branchName}'
-        : 'Workshop Branch';
+        : loc.translate('workshop_branch_fallback');
     final vehicleLabel = vehicle != null
         ? '${vehicle!.plate} · ${vehicle!.brand} ${vehicle!.model}'
-        : 'Registered Vehicle';
+        : loc.translate('registered_vehicle_fallback');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -258,6 +259,7 @@ class _VehicleFormSheetState extends State<_VehicleFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 24),
@@ -269,7 +271,9 @@ class _VehicleFormSheetState extends State<_VehicleFormSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _isEditing ? 'Edit Vehicle' : 'Register Vehicle',
+                _isEditing
+                    ? loc.translate('edit_vehicle')
+                    : loc.translate('register_vehicle'),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -282,14 +286,15 @@ class _VehicleFormSheetState extends State<_VehicleFormSheet> {
                 enabled: !_isEditing,
                 textCapitalization: TextCapitalization.characters,
                 decoration: InputDecoration(
-                  labelText: 'License Plate',
+                  labelText: loc.translate('license_plate'),
                   hintText: 'ABC-123',
                   helperText: _isEditing
-                      ? 'License plate cannot be changed'
+                      ? loc.translate('plate_immutable_hint')
                       : null,
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? loc.translate('required_field')
+                    : null,
               ),
               const SizedBox(height: 12),
               Row(
@@ -297,18 +302,24 @@ class _VehicleFormSheetState extends State<_VehicleFormSheet> {
                   Expanded(
                     child: TextFormField(
                       controller: _brandController,
-                      decoration: const InputDecoration(labelText: 'Brand'),
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      decoration: InputDecoration(
+                        labelText: loc.translate('vehicle_brand'),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? loc.translate('required_field')
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextFormField(
                       controller: _modelController,
-                      decoration: const InputDecoration(labelText: 'Model'),
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      decoration: InputDecoration(
+                        labelText: loc.translate('vehicle_model'),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? loc.translate('required_field')
+                          : null,
                     ),
                   ),
                 ],
@@ -320,11 +331,13 @@ class _VehicleFormSheetState extends State<_VehicleFormSheet> {
                     child: TextFormField(
                       controller: _yearController,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Year'),
+                      decoration: InputDecoration(
+                        labelText: loc.translate('vehicle_year'),
+                      ),
                       validator: (v) {
                         final year = int.tryParse(v?.trim() ?? '');
                         if (year == null || year < 1950 || year > 2100) {
-                          return 'Invalid year';
+                          return loc.translate('invalid_year');
                         }
                         return null;
                       },
@@ -336,11 +349,12 @@ class _VehicleFormSheetState extends State<_VehicleFormSheet> {
                     child: TextFormField(
                       controller: _vinController,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(labelText: 'VIN'),
-                      validator: (v) =>
-                          (v == null || v.trim().length < 6)
-                              ? 'Enter valid VIN'
-                              : null,
+                      decoration: InputDecoration(
+                        labelText: loc.translate('vehicle_vin'),
+                      ),
+                      validator: (v) => (v == null || v.trim().length < 6)
+                          ? loc.translate('invalid_vin')
+                          : null,
                     ),
                   ),
                 ],
@@ -359,7 +373,7 @@ class _VehicleFormSheetState extends State<_VehicleFormSheet> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Save Vehicle'),
+                      : Text(loc.translate('save_vehicle')),
                 ),
               ),
             ],

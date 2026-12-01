@@ -196,7 +196,7 @@ class _CustomerScheduleAppointmentPageState
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
               title: loc.translate('book_appointment'),
-              subtitle: 'Select a workshop branch, date, and available time',
+              subtitle: loc.translate('schedule_apt_subtitle'),
               showBackButton: true,
             ),
             body: ListView(
@@ -205,13 +205,13 @@ class _CustomerScheduleAppointmentPageState
                 // Branch selector card
                 _SectionCard(
                   icon: Icons.storefront_outlined,
-                  title: 'Workshop Branch',
+                  title: loc.translate('workshop_branch'),
                   child: branches.isEmpty
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'No workshop branches are currently available for booking.',
+                              loc.translate('no_branches_available'),
                               style: TextStyle(
                                 fontSize: 13,
                                 color: DriveOSColors.graphiteText.withValues(
@@ -225,7 +225,7 @@ class _CustomerScheduleAppointmentPageState
                                   ? null
                                   : widget.viewModel.load,
                               icon: const Icon(Icons.refresh_rounded, size: 17),
-                              label: const Text('Reload Branches'),
+                              label: Text(loc.translate('reload_branches')),
                             ),
                           ],
                         )
@@ -233,8 +233,8 @@ class _CustomerScheduleAppointmentPageState
                           key: const Key('dropdown_booking_branch'),
                           initialValue: _selectedBranchId,
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Select branch',
+                          decoration: InputDecoration(
+                            labelText: loc.translate('select_branch'),
                           ),
                           items: branches
                               .map(
@@ -264,8 +264,8 @@ class _CustomerScheduleAppointmentPageState
                     key: const Key('dropdown_booking_vehicle'),
                     initialValue: _selectedVehicleId,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Select vehicle',
+                    decoration: InputDecoration(
+                      labelText: loc.translate('select_vehicle'),
                     ),
                     items: vehicles
                         .map(
@@ -290,7 +290,7 @@ class _CustomerScheduleAppointmentPageState
                 // Date & Time card with operating hours validation
                 _SectionCard(
                   icon: Icons.schedule_rounded,
-                  title: 'Date & Time',
+                  title: loc.translate('date_and_time'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -361,7 +361,7 @@ class _CustomerScheduleAppointmentPageState
                         _AvailabilityBanner(
                           isError: true,
                           text:
-                              'Selected time is outside workshop hours '
+                              '${loc.translate('outside_hours_prefix')} '
                               '(${openTime != null ? _formatTimeOfDay(openTime) : '--:--'}'
                               ' - '
                               '${closeTime != null ? _formatTimeOfDay(closeTime) : '--:--'}).',
@@ -373,7 +373,7 @@ class _CustomerScheduleAppointmentPageState
                         _AvailabilityBanner(
                           isError: false,
                           text:
-                              'Workshop hours: ${_formatTimeOfDay(openTime)} - ${_formatTimeOfDay(closeTime)}',
+                              '${loc.translate('workshop_hours_prefix')}: ${_formatTimeOfDay(openTime)} - ${_formatTimeOfDay(closeTime)}',
                         ),
                       ],
                     ],
@@ -384,12 +384,12 @@ class _CustomerScheduleAppointmentPageState
                 // Notes card
                 _SectionCard(
                   icon: Icons.notes_rounded,
-                  title: 'Visit Notes',
+                  title: loc.translate('visit_notes'),
                   child: TextField(
                     controller: _notesController,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      hintText: 'Describe symptoms or requested maintenance...',
+                    decoration: InputDecoration(
+                      hintText: loc.translate('visit_notes_hint'),
                     ),
                   ),
                 ),
@@ -398,7 +398,7 @@ class _CustomerScheduleAppointmentPageState
                 DriveOSPrimaryPillButton(
                   key: const Key('btn_submit_booking'),
                   label: widget.viewModel.isSchedulingAppointment
-                      ? 'Scheduling...'
+                      ? loc.translate('scheduling_progress')
                       : loc.translate('confirm'),
                   icon: Icons.check_circle_outline_rounded,
                   onPressed: canSubmit ? _submit : null,
