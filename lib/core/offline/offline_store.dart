@@ -95,15 +95,62 @@ abstract interface class OfflineStore {
 
   /// Clears all cached responses and queued mutations (used on sign-out).
   Future<void> clearAll();
+
+  /// Stores the latest `ETag` header for [resourceKey].
+  Future<void> putETag(String resourceKey, String etag);
+
+  /// Retrieves the stored `ETag` for [resourceKey], or `null` if absent.
+  Future<String?> getETag(String resourceKey);
+
+  /// Stores the latest `X-Server-Time` ISO-8601 UTC timestamp for [scopeKey].
+  Future<void> putServerTime(String scopeKey, String serverTime);
+
+  /// Retrieves the latest `X-Server-Time` cursor for [scopeKey], or `null`.
+  Future<String?> getServerTime(String scopeKey);
 }
 
 /// SQLite-backed [OfflineStore] using `sqflite`.
 class SqfliteOfflineStore implements OfflineStore {
   static const String _dbName = 'driveos_offline.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
 
   Database? _db;
   Future<Database>? _opening;
+
+  Future<void> _createTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS api_cache (
+        cache_key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        idempotency_key TEXT UNIQUE NOT NULL,
+        method TEXT NOT NULL,
+        path TEXT NOT NULL,
+        body_json TEXT,
+        headers_json TEXT,
+        created_at INTEGER NOT NULL,
+        retry_count INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS resource_etags (
+        resource_key TEXT PRIMARY KEY,
+        etag TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sync_cursors (
+        scope_key TEXT PRIMARY KEY,
+        server_time TEXT NOT NULL
+      )
+    ''');
+  }
 
   Future<Database> _getDb() async {
     if (_db != null && _db!.isOpen) return _db!;
@@ -114,28 +161,8 @@ class SqfliteOfflineStore implements OfflineStore {
       final database = await openDatabase(
         dbPath,
         version: _dbVersion,
-        onCreate: (db, version) async {
-          await db.execute('''
-            CREATE TABLE api_cache (
-              cache_key TEXT PRIMARY KEY,
-              payload TEXT NOT NULL,
-              updated_at INTEGER NOT NULL
-            )
-          ''');
-          await db.execute('''
-            CREATE TABLE sync_queue (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              idempotency_key TEXT UNIQUE NOT NULL,
-              method TEXT NOT NULL,
-              path TEXT NOT NULL,
-              body_json TEXT,
-              headers_json TEXT,
-              created_at INTEGER NOT NULL,
-              retry_count INTEGER NOT NULL DEFAULT 0,
-              last_error TEXT
-            )
-          ''');
-        },
+        onCreate: (db, version) => _createTables(db),
+        onUpgrade: (db, oldVersion, newVersion) => _createTables(db),
       );
       _db = database;
       return database;
@@ -241,6 +268,68 @@ class SqfliteOfflineStore implements OfflineStore {
       final db = await _getDb();
       await db.delete('api_cache');
       await db.delete('sync_queue');
+      await db.delete('resource_etags');
+      await db.delete('sync_cursors');
     } catch (_) {}
+  }
+
+  @override
+  Future<void> putETag(String resourceKey, String etag) async {
+    try {
+      final db = await _getDb();
+      await db.insert(
+        'resource_etags',
+        {'resource_key': resourceKey, 'etag': etag},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Future<String?> getETag(String resourceKey) async {
+    try {
+      final db = await _getDb();
+      final rows = await db.query(
+        'resource_etags',
+        columns: ['etag'],
+        where: 'resource_key = ?',
+        whereArgs: [resourceKey],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      return rows.first['etag'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> putServerTime(String scopeKey, String serverTime) async {
+    try {
+      final db = await _getDb();
+      await db.insert(
+        'sync_cursors',
+        {'scope_key': scopeKey, 'server_time': serverTime},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Future<String?> getServerTime(String scopeKey) async {
+    try {
+      final db = await _getDb();
+      final rows = await db.query(
+        'sync_cursors',
+        columns: ['server_time'],
+        where: 'scope_key = ?',
+        whereArgs: [scopeKey],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      return rows.first['server_time'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 }

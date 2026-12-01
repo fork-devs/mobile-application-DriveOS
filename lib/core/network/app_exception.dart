@@ -82,6 +82,18 @@ class ServerException extends AppException {
   });
 }
 
+/// Exception thrown when an optimistic concurrency check (`ETag` / `If-Match`)
+/// fails with HTTP 412 Precondition Failed.
+class PreconditionFailedException extends AppException {
+  /// Creates a [PreconditionFailedException].
+  PreconditionFailedException({
+    super.message =
+        'Conflict: this record was modified on the server. Refresh and try again.',
+    super.statusCode = 412,
+    super.details,
+  });
+}
+
 /// Exception thrown when a socket, timeout, or connectivity error occurs.
 class NetworkException extends AppException {
   /// Creates a [NetworkException].

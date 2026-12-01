@@ -155,6 +155,23 @@ class ApiClient {
     }
   }
 
+  Future<void> _captureSyncHeaders(
+    String path,
+    Map<String, String> responseHeaders,
+  ) async {
+    if (offlineStore == null) return;
+    final cleanPath = path.split('?').first;
+    final etag = responseHeaders['etag'] ?? responseHeaders['ETag'];
+    if (etag != null && etag.isNotEmpty) {
+      await offlineStore!.putETag(cleanPath, etag);
+    }
+    final serverTime =
+        responseHeaders['x-server-time'] ?? responseHeaders['X-Server-Time'];
+    if (serverTime != null && serverTime.isNotEmpty) {
+      await offlineStore!.putServerTime(cleanPath, serverTime);
+    }
+  }
+
   Future<dynamic> _executeWithRefresh(
     String path,
     Future<http.Response> Function() sendRequest,
@@ -176,7 +193,9 @@ class ApiClient {
         }
       }
 
-      return _handleResponse(response);
+      final decoded = _handleResponse(response);
+      await _captureSyncHeaders(path, response.headers);
+      return decoded;
     } on SocketException {
       throw NetworkException();
     } on TimeoutException {
@@ -245,6 +264,14 @@ class ApiClient {
     final queueable =
         offlineSyncService != null && _isQueueableMutationPath(path);
     final mergedHeaders = <String, String>{...?headers};
+    if (method.toUpperCase() == 'PUT' &&
+        offlineStore != null &&
+        !mergedHeaders.containsKey('If-Match')) {
+      final storedEtag = await offlineStore!.getETag(uri.path);
+      if (storedEtag != null && storedEtag.isNotEmpty) {
+        mergedHeaders['If-Match'] = storedEtag;
+      }
+    }
     final idempotencyKey = queueable
         ? (mergedHeaders['Idempotency-Key'] ??
               offlineSyncService!.generateIdempotencyKey())
@@ -497,6 +524,12 @@ class ApiClient {
         throw ConflictException(
           message: serverMessage ??
               'The operation conflicted with the current state.',
+          details: decoded,
+        );
+      case 412:
+        throw PreconditionFailedException(
+          message: serverMessage ??
+              'Conflict: this record was modified on the server. Refresh and try again.',
           details: decoded,
         );
       default:
