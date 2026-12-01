@@ -18,6 +18,12 @@ class CustomerAnalyticsSummary {
   /// Number of pending quotes awaiting approval or payment.
   final int pendingQuotesCount;
 
+  /// Raw customer vehicles payload with embedded DTC alerts.
+  final List<Map<String, dynamic>> vehicles;
+
+  /// Raw active DTC alert summaries.
+  final List<Map<String, dynamic>> dtcAlerts;
+
   /// Raw upcoming appointment summaries.
   final List<Map<String, dynamic>> upcomingAppointments;
 
@@ -35,6 +41,8 @@ class CustomerAnalyticsSummary {
     required this.upcomingAppointmentsCount,
     required this.activeWorkOrdersCount,
     required this.pendingQuotesCount,
+    this.vehicles = const [],
+    this.dtcAlerts = const [],
     this.upcomingAppointments = const [],
     this.activeWorkOrders = const [],
     this.pendingQuotes = const [],

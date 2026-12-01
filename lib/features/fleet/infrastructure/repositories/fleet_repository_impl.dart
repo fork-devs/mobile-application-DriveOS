@@ -53,6 +53,12 @@ class FleetRepositoryImpl implements FleetRepository {
   }
 
   @override
+  Future<List<Appointment>> getMyAppointments({String? status}) async {
+    final dtos = await _appointmentApi.getMyAppointments(status: status);
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
   Future<Appointment> getAppointmentById(String appointmentId) async {
     final dto = await _appointmentApi.getAppointmentById(appointmentId);
     return dto.toDomain();
@@ -131,6 +137,12 @@ class FleetRepositoryImpl implements FleetRepository {
   @override
   Future<Customer> getCustomerById(String customerId) async {
     final dto = await _customerVehicleApi.getCustomerById(customerId);
+    return dto.toDomain();
+  }
+
+  @override
+  Future<Customer> getMyCustomerProfile() async {
+    final dto = await _customerVehicleApi.getMyCustomerProfile();
     return dto.toDomain();
   }
 

@@ -314,6 +314,12 @@ class CustomerAnalyticsSummaryDto {
   /// Pending quotes count.
   final int pendingQuotesCount;
 
+  /// Vehicles payload with embedded DTC alerts.
+  final List<Map<String, dynamic>> vehicles;
+
+  /// Active DTC alerts payload.
+  final List<Map<String, dynamic>> dtcAlerts;
+
   /// Upcoming appointments payload.
   final List<Map<String, dynamic>> upcomingAppointments;
 
@@ -331,6 +337,8 @@ class CustomerAnalyticsSummaryDto {
     required this.upcomingAppointmentsCount,
     required this.activeWorkOrdersCount,
     required this.pendingQuotesCount,
+    this.vehicles = const [],
+    this.dtcAlerts = const [],
     this.upcomingAppointments = const [],
     this.activeWorkOrders = const [],
     this.pendingQuotes = const [],
@@ -351,6 +359,8 @@ class CustomerAnalyticsSummaryDto {
             (json['activeWorkOrdersCount'] as num?)?.toInt() ?? 0,
         pendingQuotesCount:
             (json['pendingQuotesCount'] as num?)?.toInt() ?? 0,
+        vehicles: _castMapList(json['vehicles']),
+        dtcAlerts: _castMapList(json['dtcAlerts']),
         upcomingAppointments: _castMapList(json['upcomingAppointments']),
         activeWorkOrders: _castMapList(json['activeWorkOrders']),
         pendingQuotes: _castMapList(json['pendingQuotes']),
@@ -369,6 +379,8 @@ class CustomerAnalyticsSummaryDto {
         upcomingAppointmentsCount: upcomingAppointmentsCount,
         activeWorkOrdersCount: activeWorkOrdersCount,
         pendingQuotesCount: pendingQuotesCount,
+        vehicles: vehicles,
+        dtcAlerts: dtcAlerts,
         upcomingAppointments: upcomingAppointments,
         activeWorkOrders: activeWorkOrders,
         pendingQuotes: pendingQuotes,

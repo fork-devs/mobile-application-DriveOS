@@ -38,6 +38,12 @@ class CustomerVehicleApi {
     return CustomerDto.fromJson(response as Map<String, dynamic>);
   }
 
+  /// Fetches the authenticated customer's profile (`/customers/me`).
+  Future<CustomerDto> getMyCustomerProfile() async {
+    final response = await _apiClient.get(ApiConstants.customersMe);
+    return CustomerDto.fromJson(response as Map<String, dynamic>);
+  }
+
   /// Lists all customers in the active tenant.
   Future<List<CustomerDto>> getCustomers() async {
     final response = await _apiClient.get(ApiConstants.customers);
