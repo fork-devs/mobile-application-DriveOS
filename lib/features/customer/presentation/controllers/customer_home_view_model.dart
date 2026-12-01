@@ -8,6 +8,8 @@ import 'package:mobile_application_driveos/features/core/application/core_applic
 import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
 import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
+import 'package:mobile_application_driveos/features/iot/application/iot_application.dart';
+import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
 import 'package:mobile_application_driveos/features/operations/application/operations_application.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 
@@ -15,32 +17,51 @@ import 'package:mobile_application_driveos/features/operations/domain/operations
 class CustomerHomeViewModel extends ChangeNotifier {
   final ManageWorkOrders _manageWorkOrders;
   final ManageQuotes? _manageQuotes;
+  final ManageCheckouts? _manageCheckouts;
   final GetAnalytics? _getAnalytics;
   final GetVehicles? _getVehicles;
+  final CreateVehicle? _createVehicle;
   final ManageVehicle? _manageVehicle;
+  final GetBranchCatalog? _getBranchCatalog;
   final ManageOperatingHours? _manageOperatingHours;
   final CreateAppointment? _createAppointment;
   final GetAppointments? _getAppointments;
+  final ManageTelemetryAndDiagnostics? _manageTelemetry;
+  final GetMyProfileContext? _getMyProfileContext;
   final SessionStorage? _sessionStorage;
 
   /// Creates a [CustomerHomeViewModel].
   CustomerHomeViewModel({
     required this._manageWorkOrders,
     this._manageQuotes,
+    this._manageCheckouts,
     this._getAnalytics,
     this._getVehicles,
+    this._createVehicle,
     this._manageVehicle,
+    this._getBranchCatalog,
     this._manageOperatingHours,
     this._createAppointment,
     this._getAppointments,
+    this._manageTelemetry,
+    this._getMyProfileContext,
     this._sessionStorage,
   });
 
   /// Whether portal data is currently loading.
   bool isLoading = false;
 
+  /// Whether a new vehicle registration request is currently in flight.
+  bool isRegisteringVehicle = false;
+
+  /// Whether an appointment booking request is currently in flight.
+  bool isSchedulingAppointment = false;
+
   /// Identifier of a quote currently being approved or rejected.
   String? busyQuoteId;
+
+  /// Identifier of a quote currently initiating a payment session.
+  String? payingQuoteId;
 
   /// Identifier of a vehicle whose image is currently uploading.
   String? uploadingVehicleId;
@@ -51,8 +72,14 @@ class CustomerHomeViewModel extends ChangeNotifier {
   /// Customer executive KPI summary, if available.
   CustomerAnalyticsSummary? summary;
 
+  /// Public workshop branches loaded from `GET /api/v1/branches/catalog`.
+  List<CustomerBranchCatalogItem> branches = const [];
+
   /// Customer vehicles loaded from Fleet (`/vehicles/me`).
   List<Vehicle> vehicles = const [];
+
+  /// Active DTC alerts indexed by vehicle identifier.
+  Map<String, List<DtcAlert>> vehicleDtcAlerts = const {};
 
   /// Customer appointments loaded from Fleet.
   List<Appointment> appointments = const [];
@@ -63,10 +90,44 @@ class CustomerHomeViewModel extends ChangeNotifier {
   /// Customer quotes loaded from Billing.
   List<Quote> quotes = const [];
 
+  String _resolvedCustomerId = '';
+
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage?.activeBranchId ?? '';
 
-  /// Loads summary, work orders, quotes, vehicles, and appointments in parallel.
+  /// Authenticated customer email from [SessionStorage].
+  String get customerEmail => _sessionStorage?.email ?? '';
+
+  /// Returns DTC alerts loaded for [vehicleId].
+  List<DtcAlert> dtcAlertsForVehicle(String vehicleId) =>
+      vehicleDtcAlerts[vehicleId] ?? const [];
+
+  /// Total number of active DTC alerts across all customer vehicles.
+  int get totalDtcAlertsCount {
+    final fromSummary = summary?.activeDtcAlertsCount ?? 0;
+    if (fromSummary > 0) return fromSummary;
+    return vehicleDtcAlerts.values.expand((alerts) => alerts).length;
+  }
+
+  /// Whether the work order associated with [quote] has already been paid.
+  bool isQuotePaid(Quote quote) {
+    final matchingOrder =
+        workOrders.where((o) => o.orderId == quote.workOrderId).firstOrNull;
+    return matchingOrder?.status.toUpperCase() == 'PAID';
+  }
+
+  /// Whether [quote] can be paid online by the customer.
+  bool canPayQuote(Quote quote) {
+    if (quote.status.toUpperCase() != 'APPROVED') return false;
+    if (isQuotePaid(quote)) return false;
+    final matchingOrder =
+        workOrders.where((o) => o.orderId == quote.workOrderId).firstOrNull;
+    if (matchingOrder == null) return true;
+    return matchingOrder.status.toUpperCase() == 'COMPLETED';
+  }
+
+  /// Loads summary, branches, work orders, quotes, vehicles, DTC alerts, and
+  /// appointments.
   Future<void> load() async {
     isLoading = true;
     errorMessage = null;
@@ -79,23 +140,34 @@ class CustomerHomeViewModel extends ChangeNotifier {
           : Future.value(<Quote>[]);
       final summaryFuture = _getAnalytics != null
           ? _getAnalytics
-              .customerSummary()
-              .then<CustomerAnalyticsSummary?>((s) => s)
-              .catchError((_) => null)
+                .customerSummary()
+                .then<CustomerAnalyticsSummary?>((s) => s)
+                .catchError((_) => null)
           : Future.value(null);
+      final branchesFuture = _getBranchCatalog != null
+          ? _getBranchCatalog().catchError(
+              (_) => <CustomerBranchCatalogItem>[],
+            )
+          : Future.value(<CustomerBranchCatalogItem>[]);
 
-      final results =
-          await Future.wait([ordersFuture, quotesFuture, summaryFuture]);
+      final results = await Future.wait([
+        ordersFuture,
+        quotesFuture,
+        summaryFuture,
+        branchesFuture,
+      ]);
       workOrders = results[0] as List<WorkOrder>;
       quotes = results[1] as List<Quote>;
       summary = results[2] as CustomerAnalyticsSummary?;
+      branches = results[3] as List<CustomerBranchCatalogItem>;
 
-      final customerId = summary?.customerId ?? _sessionStorage?.userId;
+      final customerId = await _resolveCustomerId();
+
       if (_getVehicles != null) {
         try {
           vehicles = await _getVehicles.mine();
         } catch (_) {
-          if (customerId != null && customerId.isNotEmpty) {
+          if (customerId.isNotEmpty) {
             vehicles = await _getVehicles
                 .byCustomer(customerId)
                 .catchError((_) => <Vehicle>[]);
@@ -103,11 +175,26 @@ class CustomerHomeViewModel extends ChangeNotifier {
         }
       }
 
-      if (_getAppointments != null &&
-          customerId != null &&
-          customerId.isNotEmpty) {
-        appointments = await _getAppointments(customerId: customerId)
-            .catchError((_) => <Appointment>[]);
+      if (_manageTelemetry != null && vehicles.isNotEmpty) {
+        final entries = await Future.wait(
+          vehicles.map((vehicle) async {
+            try {
+              final alerts = await _manageTelemetry.getVehicleDtcAlerts(
+                vehicleId: vehicle.id,
+              );
+              return MapEntry(vehicle.id, alerts);
+            } catch (_) {
+              return MapEntry(vehicle.id, const <DtcAlert>[]);
+            }
+          }),
+        );
+        vehicleDtcAlerts = Map.fromEntries(entries);
+      }
+
+      if (_getAppointments != null && customerId.isNotEmpty) {
+        appointments = await _getAppointments(
+          customerId: customerId,
+        ).catchError((_) => <Appointment>[]);
       }
 
       isLoading = false;
@@ -116,6 +203,78 @@ class CustomerHomeViewModel extends ChangeNotifier {
       errorMessage = error.toString().replaceFirst('Exception: ', '');
       isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<String> _resolveCustomerId() async {
+    if ((summary?.customerId ?? '').isNotEmpty) {
+      _resolvedCustomerId = summary!.customerId;
+      return _resolvedCustomerId;
+    }
+    if (_resolvedCustomerId.isNotEmpty) return _resolvedCustomerId;
+    final storedId = _sessionStorage?.userId ?? '';
+    if (storedId.isNotEmpty) {
+      _resolvedCustomerId = storedId;
+    }
+    if (_getMyProfileContext != null) {
+      try {
+        final profile = await _getMyProfileContext();
+        final ctxCustomerId =
+            (profile.customer?['customerId'] ?? profile.customer?['id'])
+                ?.toString() ??
+            '';
+        if (ctxCustomerId.isNotEmpty) {
+          _resolvedCustomerId = ctxCustomerId;
+        }
+      } catch (_) {}
+    }
+    return _resolvedCustomerId;
+  }
+
+  /// Registers a new vehicle for the authenticated customer via
+  /// `POST /api/v1/vehicles`.
+  Future<Vehicle?> addVehicle({
+    required String plate,
+    required String brand,
+    required String model,
+    required int year,
+    required String vin,
+  }) async {
+    if (_createVehicle == null) {
+      errorMessage = 'Vehicle registration is unavailable in this session.';
+      notifyListeners();
+      return null;
+    }
+
+    final customerId = await _resolveCustomerId();
+    if (customerId.isEmpty) {
+      errorMessage = 'Customer profile is not available yet.';
+      notifyListeners();
+      return null;
+    }
+
+    isRegisteringVehicle = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final created = await _createVehicle(
+        customerId: customerId,
+        plate: plate,
+        brand: brand,
+        model: model,
+        year: year,
+        vin: vin,
+      );
+      vehicles = [...vehicles, created];
+      isRegisteringVehicle = false;
+      notifyListeners();
+      return created;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      isRegisteringVehicle = false;
+      notifyListeners();
+      return null;
     }
   }
 
@@ -171,14 +330,14 @@ class CustomerHomeViewModel extends ChangeNotifier {
     String? notes,
   }) async {
     if (_createAppointment == null) return false;
-    final customerId = summary?.customerId ?? _sessionStorage?.userId ?? '';
+    final customerId = await _resolveCustomerId();
     if (customerId.isEmpty) {
       errorMessage = 'Customer profile is not available yet.';
       notifyListeners();
       return false;
     }
 
-    isLoading = true;
+    isSchedulingAppointment = true;
     errorMessage = null;
     notifyListeners();
 
@@ -192,12 +351,17 @@ class CustomerHomeViewModel extends ChangeNotifier {
         notes: notes,
       );
       appointments = [created, ...appointments];
-      isLoading = false;
+      if (_getAnalytics != null) {
+        try {
+          summary = await _getAnalytics.customerSummary();
+        } catch (_) {}
+      }
+      isSchedulingAppointment = false;
       notifyListeners();
       return true;
     } catch (error) {
       errorMessage = error.toString().replaceFirst('Exception: ', '');
-      isLoading = false;
+      isSchedulingAppointment = false;
       notifyListeners();
       return false;
     }
@@ -242,6 +406,34 @@ class CustomerHomeViewModel extends ChangeNotifier {
       busyQuoteId = null;
       notifyListeners();
       return false;
+    }
+  }
+
+  /// Creates a Mercado Pago payment session for an approved [quote].
+  Future<PaymentSession?> createMercadoPagoSession(Quote quote) async {
+    if (_manageCheckouts == null) {
+      errorMessage = 'Mercado Pago checkout is not available.';
+      notifyListeners();
+      return null;
+    }
+
+    payingQuoteId = quote.id;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final session = await _manageCheckouts.createPaymentSession(
+        quoteId: quote.id,
+        provider: 'MERCADOPAGO',
+      );
+      payingQuoteId = null;
+      notifyListeners();
+      return session;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      payingQuoteId = null;
+      notifyListeners();
+      return null;
     }
   }
 }

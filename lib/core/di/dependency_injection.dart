@@ -250,6 +250,12 @@ void setupDependencies() {
     );
   }
 
+  if (!getIt.isRegistered<GetBranchCatalog>()) {
+    getIt.registerLazySingleton<GetBranchCatalog>(
+      () => GetBranchCatalog(getIt<CoreRepository>()),
+    );
+  }
+
   if (!getIt.isRegistered<GetBranchById>()) {
     getIt.registerLazySingleton<GetBranchById>(
       () => GetBranchById(getIt<CoreRepository>()),
@@ -677,12 +683,17 @@ void setupDependencies() {
       () => CustomerHomeViewModel(
         manageWorkOrders: getIt<ManageWorkOrders>(),
         manageQuotes: getIt<ManageQuotes>(),
+        manageCheckouts: getIt<ManageCheckouts>(),
         getAnalytics: getIt<GetAnalytics>(),
         getVehicles: getIt<GetVehicles>(),
+        createVehicle: getIt<CreateVehicle>(),
         manageVehicle: getIt<ManageVehicle>(),
+        getBranchCatalog: getIt<GetBranchCatalog>(),
         manageOperatingHours: getIt<ManageOperatingHours>(),
         createAppointment: getIt<CreateAppointment>(),
         getAppointments: getIt<GetAppointments>(),
+        manageTelemetry: getIt<ManageTelemetryAndDiagnostics>(),
+        getMyProfileContext: getIt<GetMyProfileContext>(),
         sessionStorage: getIt<SessionStorage>(),
       ),
     );

@@ -41,6 +41,77 @@ class Branch {
   });
 }
 
+/// Public workshop branch item returned by `GET /api/v1/branches/catalog`.
+class CustomerBranchCatalogItem {
+  /// The unique branch identifier.
+  final String branchId;
+
+  /// The parent workshop identifier.
+  final String workshopId;
+
+  /// Commercial brand name of the workshop.
+  final String workshopBrandName;
+
+  /// Legal business name of the workshop.
+  final String workshopBusinessName;
+
+  /// Internal branch code.
+  final String branchCode;
+
+  /// Branch display name.
+  final String branchName;
+
+  /// Street address of the branch.
+  final String address;
+
+  /// Contact phone number.
+  final String phone;
+
+  /// Optional cover or banner image URL.
+  final String? coverImageUrl;
+
+  /// Optional geographic latitude.
+  final double? latitude;
+
+  /// Optional geographic longitude.
+  final double? longitude;
+
+  /// Average customer rating.
+  final double averageRating;
+
+  /// Total review count.
+  final int reviewCount;
+
+  /// Active service bays count.
+  final int activeBaysCount;
+
+  /// Free service bays today.
+  final int freeBaysToday;
+
+  /// Creates a [CustomerBranchCatalogItem].
+  const CustomerBranchCatalogItem({
+    required this.branchId,
+    required this.workshopId,
+    required this.workshopBrandName,
+    required this.workshopBusinessName,
+    required this.branchCode,
+    required this.branchName,
+    required this.address,
+    required this.phone,
+    this.coverImageUrl,
+    this.latitude,
+    this.longitude,
+    this.averageRating = 0.0,
+    this.reviewCount = 0,
+    this.activeBaysCount = 0,
+    this.freeBaysToday = 0,
+  });
+
+  /// Display title prioritizing the workshop commercial brand name.
+  String get displayTitle =>
+      workshopBrandName.isNotEmpty ? workshopBrandName : branchName;
+}
+
 /// Represents a subscription plan available in DriveOS.
 class SubscriptionPlan {
   /// The unique plan identifier.

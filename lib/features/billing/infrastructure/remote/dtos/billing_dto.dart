@@ -479,10 +479,15 @@ class PaymentSessionDto {
 
   /// Deserializes [json] using Dart 3 map pattern matching.
   factory PaymentSessionDto.fromJson(Map<String, dynamic> json) {
-    if (json case {
-      'sessionId': final String sessionId,
-      'checkoutUrl': final String checkoutUrl,
-    }) {
+    final sessionId =
+        json['sessionId']?.toString() ?? json['preferenceId']?.toString() ?? '';
+    final checkoutUrl =
+        json['checkoutUrl']?.toString() ??
+        json['sandboxCheckoutUrl']?.toString() ??
+        json['initPoint']?.toString() ??
+        json['sandboxInitPoint']?.toString() ??
+        '';
+    if (sessionId.isNotEmpty && checkoutUrl.isNotEmpty) {
       return PaymentSessionDto(
         sessionId: sessionId,
         provider: json['provider']?.toString() ?? 'MERCADOPAGO',

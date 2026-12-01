@@ -79,6 +79,14 @@ class CoreRepositoryImpl implements CoreRepository {
   }
 
   @override
+  Future<List<CustomerBranchCatalogItem>> getBranchCatalog({
+    String? workshopId,
+  }) async {
+    final dtos = await _branchApi.getBranchesCatalog(workshopId: workshopId);
+    return dtos.map((dto) => dto.toDomain()).toList();
+  }
+
+  @override
   Future<Branch> getBranchById(String branchId) async {
     final dto = await _branchApi.getBranchById(branchId);
     return dto.toDomain();
