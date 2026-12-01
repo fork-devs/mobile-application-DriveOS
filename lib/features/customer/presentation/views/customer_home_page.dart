@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
@@ -296,6 +297,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                         ),
                         _OrdersTab(
                           orders: vm?.workOrders ?? const [],
+                          vehicles: vm?.vehicles ?? const [],
                           onOpenOrder: _openWorkOrder,
                         ),
                         _QuotesTab(
@@ -510,13 +512,19 @@ class _SummaryTab extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             ...activeOrders.take(2).map(
-                  (order) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _WorkOrderSummaryCard(
-                      order: order,
-                      onTap: () => onOpenWorkOrder(order),
-                    ),
-                  ),
+                  (order) {
+                    final vehicle = vm?.vehicles
+                        .where((v) => v.id == order.vehicleId)
+                        .firstOrNull;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _WorkOrderSummaryCard(
+                        order: order,
+                        vehicle: vehicle,
+                        onTap: () => onOpenWorkOrder(order),
+                      ),
+                    );
+                  },
                 ),
           ],
           if (vm != null &&
@@ -917,9 +925,14 @@ class _AppointmentsTab extends StatelessWidget {
 }
 
 class _OrdersTab extends StatelessWidget {
-  const _OrdersTab({required this.orders, required this.onOpenOrder});
+  const _OrdersTab({
+    required this.orders,
+    required this.vehicles,
+    required this.onOpenOrder,
+  });
 
   final List<WorkOrder> orders;
+  final List<Vehicle> vehicles;
   final ValueChanged<WorkOrder> onOpenOrder;
 
   @override
@@ -947,8 +960,12 @@ class _OrdersTab extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final order = orders[index];
+        final vehicle = vehicles
+            .where((v) => v.id == order.vehicleId)
+            .firstOrNull;
         return _WorkOrderSummaryCard(
           order: order,
+          vehicle: vehicle,
           onTap: () => onOpenOrder(order),
         );
       },
@@ -958,98 +975,260 @@ class _OrdersTab extends StatelessWidget {
 
 class _WorkOrderSummaryCard extends StatelessWidget {
   final WorkOrder order;
+  final Vehicle? vehicle;
   final VoidCallback onTap;
 
-  const _WorkOrderSummaryCard({required this.order, required this.onTap});
+  const _WorkOrderSummaryCard({
+    required this.order,
+    this.vehicle,
+    required this.onTap,
+  });
+
+  static Color _statusColor(String status) {
+    return switch (status.toUpperCase()) {
+      'COMPLETED' || 'CLOSED' || 'PAID' => DriveOSColors.preventiveGreen,
+      'IN_PROGRESS' || 'DIAGNOSIS' || 'IN_DIAGNOSIS' =>
+        DriveOSColors.primaryBlue,
+      'WAITING_PARTS' || 'PENDING' || 'OPEN' || 'RECEIVED' =>
+        DriveOSColors.severityAmber,
+      _ => DriveOSColors.secondaryTeal,
+    };
+  }
+
+  static double _progressForStatus(String status) {
+    return switch (status.toUpperCase()) {
+      'COMPLETED' || 'CLOSED' || 'PAID' => 1.0,
+      'READY' || 'IN_QUALITY_CONTROL' => 0.85,
+      'IN_PROGRESS' || 'DIAGNOSIS' || 'IN_DIAGNOSIS' => 0.5,
+      'QUOTED' || 'APPROVED' => 0.25,
+      _ => 0.0,
+    };
+  }
+
+  static String _statusLabel(String status) {
+    return switch (status.toUpperCase()) {
+      'OPEN' => 'Open',
+      'RECEIVED' => 'Received',
+      'IN_DIAGNOSIS' || 'DIAGNOSIS' => 'In Diagnosis',
+      'QUOTED' => 'Quoted',
+      'APPROVED' => 'Approved',
+      'IN_PROGRESS' => 'In Progress',
+      'IN_QUALITY_CONTROL' => 'Quality Control',
+      'READY' => 'Ready',
+      'COMPLETED' => 'Completed',
+      'PAID' => 'Paid',
+      'CLOSED' => 'Closed',
+      'CANCELED' || 'CANCELLED' => 'Canceled',
+      'REJECTED' => 'Rejected',
+      _ => status
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
+    final statusColor = _statusColor(order.status);
+    final itemsTotal = order.items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.laborPrice,
+    );
+    final totalAmount = order.totalAmount ?? itemsTotal;
+    final progress = _progressForStatus(order.status);
+    final openedLabel = order.openedAt != null
+        ? DateFormat('d MMM, HH:mm').format(order.openedAt!.toLocal())
+        : null;
     final displayTitle = (order.title != null && order.title!.trim().isNotEmpty)
         ? order.title!.trim()
         : ((order.customerConcern != null &&
                   order.customerConcern!.trim().isNotEmpty)
               ? order.customerConcern!.trim()
               : order.number);
+    final vehicleTitle = vehicle != null
+        ? '${vehicle!.brand} ${vehicle!.model}'.trim()
+        : '';
+    final vehiclePlate = vehicle?.plate ?? '';
+
     return DriveOSTactileCard(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: DriveOSColors.borderSlate),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    displayTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: DriveOSColors.graphiteText,
-                    ),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 8),
-                Row(
-                  children: [
-                    Text(
-                      order.status,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: DriveOSColors.primaryBlue,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: Color(0xFF0F172A),
+                          letterSpacing: -0.2,
+                        ),
                       ),
+                      if (displayTitle != order.number)
+                        Text(
+                          order.number,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withAlpha(22),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _statusLabel(order.status),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: DriveOSColors.primaryBlue,
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
-            if (displayTitle != order.number) ...[
-              const SizedBox(height: 4),
-              Text(
-                order.number,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: DriveOSColors.graphiteText.withValues(alpha: 0.6),
-                ),
+            if (vehicleTitle.isNotEmpty || vehiclePlate.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      vehicleTitle.isNotEmpty ? vehicleTitle : 'Vehicle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: DriveOSColors.graphiteText,
+                      ),
+                    ),
+                  ),
+                  if (vehiclePlate.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: DriveOSColors.warmNeutral,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: DriveOSColors.borderSlate),
+                      ),
+                      child: Text(
+                        vehiclePlate,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
             if (order.diagnosis != null && order.diagnosis!.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
                 order.diagnosis!,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: DriveOSColors.graphiteText.withValues(alpha: 0.72),
-                ),
-              ),
-            ],
-            if ((order.totalAmount ?? 0) > 0) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Total: S/ ${order.totalAmount!.toStringAsFixed(2)}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: DriveOSColors.graphiteText,
+                  color: Color(0xFF64748B),
                 ),
               ),
             ],
+            if (openedLabel != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                openedLabel,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 4,
+                backgroundColor: const Color(0xFFF1F5F9),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  progress >= 1.0
+                      ? DriveOSColors.preventiveGreen
+                      : DriveOSColors.primaryBlue,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'S/ ${NumberFormat('#,##0.00', 'en_US').format(totalAmount)}',
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: DriveOSColors.primaryBlue,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Color(0xFF94A3B8),
+                ),
+              ],
+            ),
           ],
         ),
       ),
