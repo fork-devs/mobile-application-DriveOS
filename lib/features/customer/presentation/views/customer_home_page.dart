@@ -9,6 +9,7 @@ import 'package:mobile_application_driveos/core/widgets/driveos_floating_nav_bar
 import 'package:mobile_application_driveos/core/widgets/driveos_loading_helpers.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_navy_banner_fallback.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_page_header.dart';
+import 'package:mobile_application_driveos/core/widgets/driveos_primary_pill_button.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_pull_to_refresh.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_skeleton.dart';
 import 'package:mobile_application_driveos/core/widgets/driveos_tactile_card.dart';
@@ -184,26 +185,42 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       listenable: vm ?? ValueNotifier<int>(0),
       builder: (context, _) {
         final hasVehicles = vm?.vehicles.isNotEmpty ?? false;
+        final email = vm?.customerEmail ?? '';
+        final headerTitle = switch (_selectedTab) {
+          1 => loc.translate('customer_vehicles_tab'),
+          2 => loc.translate('appointments_tab'),
+          3 => loc.translate('customer_orders_tab'),
+          4 => loc.translate('customer_payments_tab'),
+          _ => loc.translate('customer_portal_title'),
+        };
+        final headerSubtitle = switch (_selectedTab) {
+          1 => 'Manage your vehicles and OBD-II telemetry',
+          2 => 'Schedule and track workshop visits',
+          3 => 'Live repair progress and evidences',
+          4 => 'Review quotes and pay online',
+          _ => email.isNotEmpty ? email : null,
+        };
+
         Widget? fab;
         if (vm != null && _selectedTab == 1) {
           fab = Padding(
             padding: const EdgeInsets.only(bottom: 72),
-            child: FloatingActionButton.extended(
+            child: DriveOSPrimaryPillButton(
               key: const Key('fab_customer_add_vehicle'),
+              label: 'Add Vehicle',
+              icon: Icons.add_rounded,
               onPressed: () => _openAddVehicle(vm),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add Vehicle'),
             ),
           );
-        } else if (vm != null && hasVehicles) {
+        } else if (vm != null && _selectedTab == 2 && hasVehicles) {
           fab = Padding(
             padding: const EdgeInsets.only(bottom: 72),
-            child: FloatingActionButton.extended(
+            child: DriveOSPrimaryPillButton(
               key: const Key('fab_customer_book'),
+              label: loc.translate('book_appointment'),
+              icon: Icons.calendar_today_rounded,
               onPressed: () =>
                   showCustomerScheduleAppointmentSheet(context, vm),
-              icon: const Icon(Icons.calendar_month_rounded),
-              label: Text(loc.translate('book_appointment')),
             ),
           );
         }
@@ -214,7 +231,8 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           floatingActionButton: fab,
           body: DriveOSCollapsibleHeaderBody(
             header: DriveOSPageHeader(
-              title: loc.translate('customer_portal_title'),
+              title: headerTitle,
+              subtitle: headerSubtitle,
               actions: [
                 DriveOSProfileAvatarButton(
                   tooltip: loc.translate('profile_title'),
@@ -651,34 +669,23 @@ class _VehiclesTab extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final vehicles = vm?.vehicles ?? const <Vehicle>[];
     if (vehicles.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const DriveOSEmptyStateIcon(
-                icon: Icons.directions_car_outlined,
-                color: DriveOSColors.primaryBlue,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                loc.translate('customer_no_vehicles'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: DriveOSColors.graphiteText,
-                ),
-              ),
-              if (onAddVehicle != null) ...[
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: onAddVehicle,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Register Vehicle'),
-                ),
-              ],
-            ],
-          ),
+      return DriveOSPullToRefresh(
+        skeleton: const DriveOSSkeletonDetail(),
+        onRefresh: () => vm?.load() ?? Future.value(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+          children: [
+            _CustomerMessageCard(
+              icon: Icons.directions_car_outlined,
+              color: DriveOSColors.primaryBlue,
+              title: loc.translate('customer_no_vehicles'),
+              subtitle:
+                  'Register your vehicle to track maintenance history, OBD-II health, and schedule visits.',
+              actionLabel: onAddVehicle != null ? 'Register Vehicle' : null,
+              onAction: onAddVehicle,
+            ),
+          ],
         ),
       );
     }
@@ -837,34 +844,23 @@ class _AppointmentsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final appointments = vm?.appointments ?? const <Appointment>[];
     if (appointments.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const DriveOSEmptyStateIcon(
-                icon: Icons.calendar_today_outlined,
-                color: DriveOSColors.primaryBlue,
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'No upcoming appointments yet',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: DriveOSColors.graphiteText,
-                ),
-              ),
-              if (onSchedule != null) ...[
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: onSchedule,
-                  icon: const Icon(Icons.calendar_month_rounded),
-                  label: const Text('Schedule Appointment'),
-                ),
-              ],
-            ],
-          ),
+      return DriveOSPullToRefresh(
+        skeleton: const DriveOSSkeletonDetail(),
+        onRefresh: () => vm?.load() ?? Future.value(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+          children: [
+            _CustomerMessageCard(
+              icon: Icons.calendar_today_outlined,
+              color: DriveOSColors.primaryBlue,
+              title: 'No upcoming appointments',
+              subtitle:
+                  'Select a workshop branch and time slot to schedule your next service visit.',
+              actionLabel: onSchedule != null ? 'Schedule Appointment' : null,
+              onAction: onSchedule,
+            ),
+          ],
         ),
       );
     }
@@ -901,24 +897,18 @@ class _OrdersTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     if (orders.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const DriveOSEmptyStateIcon(
-              icon: Icons.build_outlined,
-              color: DriveOSColors.secondaryTeal,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              loc.translate('customer_no_orders'),
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: DriveOSColors.graphiteText,
-              ),
-            ),
-          ],
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        children: [
+          _CustomerMessageCard(
+            icon: Icons.build_outlined,
+            color: DriveOSColors.secondaryTeal,
+            title: loc.translate('customer_no_orders'),
+            subtitle:
+                'When your vehicle enters the workshop, you can follow diagnosis, tasks, and photo evidences here.',
+          ),
+        ],
       );
     }
 
@@ -1033,21 +1023,19 @@ class _QuotesTab extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final quotes = vm?.quotes ?? const <Quote>[];
     if (quotes.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      return DriveOSPullToRefresh(
+        skeleton: const DriveOSSkeletonDetail(),
+        onRefresh: () => vm?.load() ?? Future.value(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
           children: [
-            const DriveOSEmptyStateIcon(
+            _CustomerMessageCard(
               icon: Icons.receipt_long_outlined,
               color: DriveOSColors.severityAmber,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              loc.translate('customer_no_quotes'),
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: DriveOSColors.graphiteText,
-              ),
+              title: loc.translate('customer_no_quotes'),
+              subtitle:
+                  'When the workshop issues a quote for your vehicle, you can review, approve, and pay it here.',
             ),
           ],
         ),
@@ -1196,6 +1184,68 @@ class _CustomerQuoteCard extends StatelessWidget {
                     : const Icon(Icons.payment_rounded, size: 18),
                 label: const Text('Pay with Mercado Pago'),
               ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerMessageCard extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _CustomerMessageCard({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: DriveOSColors.borderSlate),
+      ),
+      child: Column(
+        children: [
+          DriveOSEmptyStateIcon(icon: icon, color: color),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: DriveOSColors.graphiteText,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF64748B),
+              height: 1.4,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 16),
+            DriveOSPrimaryPillButton(
+              label: actionLabel!,
+              onPressed: onAction,
             ),
           ],
         ],

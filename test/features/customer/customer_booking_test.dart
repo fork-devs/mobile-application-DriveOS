@@ -196,6 +196,11 @@ void main() {
     await tester.pumpWidget(_wrapWithApp(CustomerHomePage(viewModel: vm)));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('fab_customer_book')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('customer_nav_appointments')));
+    await tester.pumpAndSettle();
+
     expect(find.byKey(const Key('fab_customer_book')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('customer_nav_vehicles')));
