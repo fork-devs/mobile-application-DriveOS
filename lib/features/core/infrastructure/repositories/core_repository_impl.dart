@@ -82,8 +82,31 @@ class CoreRepositoryImpl implements CoreRepository {
   Future<List<CustomerBranchCatalogItem>> getBranchCatalog({
     String? workshopId,
   }) async {
-    final dtos = await _branchApi.getBranchesCatalog(workshopId: workshopId);
-    return dtos.map((dto) => dto.toDomain()).toList();
+    try {
+      final dtos = await _branchApi.getBranchesCatalog(workshopId: workshopId);
+      if (dtos.isNotEmpty) {
+        return dtos.map((dto) => dto.toDomain()).toList();
+      }
+    } catch (_) {}
+
+    final branches = await _branchApi.getBranchesByWorkshop(workshopId);
+    return branches
+        .map(
+          (b) => CustomerBranchCatalogItem(
+            branchId: b.id,
+            workshopId: b.workshopId,
+            workshopBrandName: b.name,
+            workshopBusinessName: b.name,
+            branchCode: b.code,
+            branchName: b.name,
+            address: b.address,
+            phone: b.phone,
+            coverImageUrl: b.bannerImageUrl,
+            latitude: b.latitude,
+            longitude: b.longitude,
+          ),
+        )
+        .toList();
   }
 
   @override
