@@ -399,6 +399,10 @@ class AppLocalizations {
       'status_delivered': 'Delivered',
       'status_closed': 'Closed',
       'status_rejected': 'Rejected',
+      'offline_mode_banner': 'Offline mode — showing locally cached data',
+      'pending_sync_banner': 'pending changes queued for sync',
+      'syncing_banner': 'Synchronizing offline changes...',
+      'sync_now': 'Sync now',
     },
     'es': {
       'app_title': 'DriveOS Workshop',
@@ -755,6 +759,10 @@ class AppLocalizations {
       'status_delivered': 'Entregada',
       'status_closed': 'Cerrada',
       'status_rejected': 'Rechazada',
+      'offline_mode_banner': 'Sin conexión — mostrando datos guardados localmente',
+      'pending_sync_banner': 'cambios pendientes por sincronizar',
+      'syncing_banner': 'Sincronizando cambios...',
+      'sync_now': 'Sincronizar',
     },
   };
 

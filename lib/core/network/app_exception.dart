@@ -92,3 +92,17 @@ class NetworkException extends AppException {
     super.details,
   });
 }
+
+/// Exception thrown when a mutation was durably queued offline for automatic
+/// idempotent synchronization once connectivity is restored.
+class OfflineQueuedException extends NetworkException {
+  /// The unique idempotency key assigned to the queued mutation.
+  final String idempotencyKey;
+
+  /// Creates an [OfflineQueuedException].
+  OfflineQueuedException({
+    required this.idempotencyKey,
+    super.message =
+        'Offline: changes saved locally and queued for automatic sync.',
+  });
+}
