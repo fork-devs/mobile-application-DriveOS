@@ -1,6 +1,61 @@
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/network/api_client.dart';
 import 'package:mobile_application_driveos/core/network/api_constants.dart';
+import 'package:mobile_application_driveos/features/analytics/application/analytics_application.dart';
+import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
+import 'package:mobile_application_driveos/features/operations/application/operations_application.dart';
+
+/// Resolves the assigned branch identifier for a non-admin workshop employee.
+Future<String?> resolveEmployeeBranchId({String? employeeId}) async {
+  var resolvedEmpId = employeeId;
+
+  if (getIt.isRegistered<GetAnalytics>()) {
+    try {
+      final summary = await getIt<GetAnalytics>().employeeSummary();
+      if (summary.branchIds.isNotEmpty &&
+          summary.branchIds.first.trim().isNotEmpty) {
+        return summary.branchIds.first.trim();
+      }
+      if ((resolvedEmpId == null || resolvedEmpId.isEmpty) &&
+          summary.employeeId.isNotEmpty) {
+        resolvedEmpId = summary.employeeId;
+      }
+    } catch (_) {}
+  }
+
+  if (resolvedEmpId != null &&
+      resolvedEmpId.isNotEmpty &&
+      getIt.isRegistered<ManageEmployeeRegistrations>()) {
+    try {
+      final regs = await getIt<ManageEmployeeRegistrations>().list(
+        employeeId: resolvedEmpId,
+        status: 'APPROVED',
+      );
+      if (regs.isNotEmpty && regs.first.branchId.isNotEmpty) {
+        return regs.first.branchId;
+      }
+      final anyRegs = await getIt<ManageEmployeeRegistrations>().list(
+        employeeId: resolvedEmpId,
+      );
+      if (anyRegs.isNotEmpty && anyRegs.first.branchId.isNotEmpty) {
+        return anyRegs.first.branchId;
+      }
+    } catch (_) {}
+  }
+
+  if (getIt.isRegistered<ManageWorkOrders>()) {
+    try {
+      final orders = await getIt<ManageWorkOrders>().list();
+      for (final order in orders) {
+        if (order.branchId != null && order.branchId!.trim().isNotEmpty) {
+          return order.branchId!.trim();
+        }
+      }
+    } catch (_) {}
+  }
+
+  return null;
+}
 
 /// Resolves the human-readable branch name for [branchId] using [ApiClient].
 ///
@@ -24,12 +79,21 @@ Future<String?> resolveBranchDisplayName(String branchId) async {
 
   try {
     final catalog = await client.get('${ApiConstants.branches}/catalog');
-    if (catalog is List) {
-      for (final item in catalog.whereType<Map<String, dynamic>>()) {
-        if (item['id']?.toString() == branchId) {
-          final name = item['name']?.toString().trim();
-          if (name != null && name.isNotEmpty) return name;
-        }
+    final items = switch (catalog) {
+      final List list => list,
+      final Map<String, dynamic> map =>
+        (map['content'] ??
+                map['items'] ??
+                map['data'] ??
+                map['results'] ??
+                const [])
+            as List,
+      _ => const [],
+    };
+    for (final item in items.whereType<Map<String, dynamic>>()) {
+      if (item['id']?.toString() == branchId) {
+        final name = item['name']?.toString().trim();
+        if (name != null && name.isNotEmpty) return name;
       }
     }
   } catch (_) {
