@@ -26,6 +26,9 @@ abstract interface class FleetRepository {
     String? status,
   });
 
+  /// Lists appointments belonging to the authenticated customer (`/appointments/me`).
+  Future<List<Appointment>> getMyAppointments({String? status});
+
   /// Fetches a single appointment by [appointmentId].
   Future<Appointment> getAppointmentById(String appointmentId);
 
@@ -68,6 +71,9 @@ abstract interface class FleetRepository {
 
   /// Fetches a customer by [customerId].
   Future<Customer> getCustomerById(String customerId);
+
+  /// Fetches the authenticated customer's profile (`/customers/me`).
+  Future<Customer> getMyCustomerProfile();
 
   /// Lists all customers in the active tenant.
   Future<List<Customer>> getCustomers();

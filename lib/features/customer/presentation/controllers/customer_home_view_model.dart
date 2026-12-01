@@ -26,6 +26,7 @@ class CustomerHomeViewModel extends ChangeNotifier {
   final ManageOperatingHours? _manageOperatingHours;
   final CreateAppointment? _createAppointment;
   final GetAppointments? _getAppointments;
+  final GetCustomers? _getCustomers;
   final ManageTelemetryAndDiagnostics? _manageTelemetry;
   final GetMyProfileContext? _getMyProfileContext;
   final SessionStorage? _sessionStorage;
@@ -43,6 +44,7 @@ class CustomerHomeViewModel extends ChangeNotifier {
     this._manageOperatingHours,
     this._createAppointment,
     this._getAppointments,
+    this._getCustomers,
     this._manageTelemetry,
     this._getMyProfileContext,
     this._sessionStorage,
@@ -188,30 +190,85 @@ class CustomerHomeViewModel extends ChangeNotifier {
               });
         }
       }
+      if (vehicles.isEmpty && (summary?.vehicles.isNotEmpty ?? false)) {
+        vehicles = summary!.vehicles
+            .map(
+              (raw) => Vehicle(
+                id: raw['id']?.toString() ?? '',
+                tenantId: raw['tenantId']?.toString() ?? '',
+                customerId:
+                    raw['customerId']?.toString() ??
+                    (summary?.customerId ?? customerId),
+                plate:
+                    (raw['plate'] ?? raw['plateNumber'])?.toString() ?? '',
+                brand: raw['brand']?.toString() ?? '',
+                model: raw['model']?.toString() ?? '',
+                year: (raw['year'] as num?)?.toInt() ?? 0,
+                vin: raw['vin']?.toString() ?? '',
+                validationStatus:
+                    raw['validationStatus']?.toString() ?? 'VALIDATED',
+                status: raw['status']?.toString() ?? 'ACTIVE',
+                imageUrl: raw['imageUrl']?.toString(),
+              ),
+            )
+            .where((v) => v.id.isNotEmpty)
+            .toList();
+      }
 
-      if (_manageTelemetry != null && vehicles.isNotEmpty) {
+      if (vehicles.isNotEmpty) {
         final entries = await Future.wait(
           vehicles.map((vehicle) async {
-            try {
-              final alerts = await _manageTelemetry.getVehicleDtcAlerts(
-                vehicleId: vehicle.id,
-              );
-              return MapEntry(vehicle.id, alerts);
-            } catch (_) {
-              return MapEntry(vehicle.id, const <DtcAlert>[]);
+            var alerts = const <DtcAlert>[];
+            if (_manageTelemetry != null) {
+              try {
+                alerts = await _manageTelemetry.getVehicleDtcAlerts(
+                  vehicleId: vehicle.id,
+                );
+              } catch (_) {}
             }
+            if (alerts.isEmpty && summary != null) {
+              final rawSummaryVeh = summary!.vehicles
+                  .where((m) => m['id']?.toString() == vehicle.id)
+                  .firstOrNull;
+              final embedded = rawSummaryVeh?['dtcAlerts'];
+              if (embedded is List) {
+                alerts = embedded
+                    .whereType<Map<String, dynamic>>()
+                    .map(
+                      (a) => DtcAlert(
+                        id: a['id']?.toString() ?? '',
+                        vehicleId:
+                            (a['vehicle_id'] ?? a['vehicleId'])?.toString() ??
+                            vehicle.id,
+                        dtcCode:
+                            (a['dtc_code'] ?? a['dtcCode'])?.toString() ?? '',
+                        severity: a['severity']?.toString() ?? 'WARNING',
+                        description: a['description']?.toString() ?? '',
+                      ),
+                    )
+                    .toList();
+              }
+            }
+            return MapEntry(vehicle.id, alerts);
           }),
         );
         vehicleDtcAlerts = Map.fromEntries(entries);
       }
 
-      if (_getAppointments != null && customerId.isNotEmpty) {
-        appointments = await _getAppointments(
-          customerId: customerId,
-        ).catchError((Object e) {
-          debugPrint('[CustomerHome] appointments error: $e');
-          return <Appointment>[];
-        });
+      if (_getAppointments != null) {
+        try {
+          appointments = await _getAppointments.mine();
+        } catch (e) {
+          debugPrint('[CustomerHome] appointments/me error: $e');
+          if (customerId.isNotEmpty) {
+            appointments = await _getAppointments(
+              customerId: customerId,
+            ).catchError((Object err) {
+              debugPrint('[CustomerHome] appointments error: $err');
+              return <Appointment>[];
+            });
+          }
+        }
       }
       if (appointments.isEmpty &&
           (summary?.upcomingAppointments.isNotEmpty ?? false)) {
@@ -253,6 +310,15 @@ class CustomerHomeViewModel extends ChangeNotifier {
     final storedId = _sessionStorage?.userId ?? '';
     if (storedId.isNotEmpty) {
       _resolvedCustomerId = storedId;
+    }
+    if (_getCustomers != null) {
+      try {
+        final customer = await _getCustomers.me();
+        if (customer.id.isNotEmpty) {
+          _resolvedCustomerId = customer.id;
+          return _resolvedCustomerId;
+        }
+      } catch (_) {}
     }
     if (_getMyProfileContext != null) {
       try {

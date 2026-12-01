@@ -3,6 +3,8 @@ import 'package:mobile_application_driveos/core/network/branch_name_resolver.dar
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/core/application/core_application.dart';
 import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
+import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
+import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 
 /// Presentation ViewModel managing the authenticated user's profile context
 /// and session metadata.
@@ -10,6 +12,7 @@ class ProfileViewModel extends ChangeNotifier {
   final GetMyProfileContext _getMyProfileContext;
   final UploadMyProfileImage? _uploadMyProfileImage;
   final GetBranchCatalog? _getBranchCatalog;
+  final GetCustomers? _getCustomers;
   final SessionStorage _sessionStorage;
 
   /// Creates a [ProfileViewModel].
@@ -17,6 +20,7 @@ class ProfileViewModel extends ChangeNotifier {
     required this._getMyProfileContext,
     this._uploadMyProfileImage,
     this._getBranchCatalog,
+    this._getCustomers,
     required this._sessionStorage,
   });
 
@@ -31,6 +35,9 @@ class ProfileViewModel extends ChangeNotifier {
 
   /// Loaded unified profile context.
   UserProfileContext? profileContext;
+
+  /// Fleet customer profile loaded from `GET /api/v1/customers/me`.
+  Customer? fleetCustomerProfile;
 
   /// Public workshop branches visible to customer accounts.
   List<CustomerBranchCatalogItem> customerBranches = const [];
@@ -73,6 +80,10 @@ class ProfileViewModel extends ChangeNotifier {
       final name = cust['name']?.toString().trim() ?? '';
       if (name.isNotEmpty) return name;
     }
+    if (fleetCustomerProfile != null &&
+        fleetCustomerProfile!.fullName.trim().isNotEmpty) {
+      return fleetCustomerProfile!.fullName.trim();
+    }
     return email.isNotEmpty ? email : 'DriveOS User';
   }
 
@@ -80,7 +91,8 @@ class ProfileViewModel extends ChangeNotifier {
   String? get phone =>
       profileContext?.owner?.phone ??
       profileContext?.employee?.phone ??
-      profileContext?.customer?['phone']?.toString();
+      profileContext?.customer?['phone']?.toString() ??
+      fleetCustomerProfile?.phone;
 
   /// Resolved avatar image URL, if present.
   String? get profileImageUrl =>
@@ -107,6 +119,10 @@ class ProfileViewModel extends ChangeNotifier {
           (cust?['documentType'] ?? cust?['docType'])?.toString().trim() ??
           'DNI';
       return '$docType: $docNum';
+    }
+    if (fleetCustomerProfile != null &&
+        fleetCustomerProfile!.docNumber.trim().isNotEmpty) {
+      return '${fleetCustomerProfile!.docType}: ${fleetCustomerProfile!.docNumber}';
     }
     return '—';
   }
@@ -157,10 +173,17 @@ class ProfileViewModel extends ChangeNotifier {
     try {
       profileContext = await _getMyProfileContext();
       await _ensureBranchContext();
-      if (roleDisplay == 'Customer' && _getBranchCatalog != null) {
-        customerBranches = await _getBranchCatalog().catchError(
-          (_) => <CustomerBranchCatalogItem>[],
-        );
+      if (roleDisplay == 'Customer') {
+        if (_getBranchCatalog != null) {
+          customerBranches = await _getBranchCatalog().catchError(
+            (_) => <CustomerBranchCatalogItem>[],
+          );
+        }
+        if (_getCustomers != null) {
+          try {
+            fleetCustomerProfile = await _getCustomers.me();
+          } catch (_) {}
+        }
       }
       isLoading = false;
       notifyListeners();

@@ -48,6 +48,10 @@ class GetAppointments {
       status: status,
     );
   }
+
+  /// Returns appointments belonging to the authenticated customer (`/appointments/me`).
+  Future<List<Appointment>> mine({String? status}) =>
+      _repository.getMyAppointments(status: status);
 }
 
 /// Use case that retrieves a single appointment by identifier.

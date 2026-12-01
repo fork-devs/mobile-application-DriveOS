@@ -692,6 +692,7 @@ void setupDependencies() {
         manageOperatingHours: getIt<ManageOperatingHours>(),
         createAppointment: getIt<CreateAppointment>(),
         getAppointments: getIt<GetAppointments>(),
+        getCustomers: getIt<GetCustomers>(),
         manageTelemetry: getIt<ManageTelemetryAndDiagnostics>(),
         getMyProfileContext: getIt<GetMyProfileContext>(),
         sessionStorage: getIt<SessionStorage>(),
@@ -781,6 +782,7 @@ void setupDependencies() {
         getMyProfileContext: getIt<GetMyProfileContext>(),
         uploadMyProfileImage: getIt<UploadMyProfileImage>(),
         getBranchCatalog: getIt<GetBranchCatalog>(),
+        getCustomers: getIt<GetCustomers>(),
         sessionStorage: getIt<SessionStorage>(),
       ),
     );

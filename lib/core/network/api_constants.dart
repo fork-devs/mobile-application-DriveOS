@@ -122,7 +122,9 @@ class ApiConstants {
 
   // Fleet (erp-fleet-service)
   static const String appointments = '/api/v1/appointments';
+  static const String appointmentsMe = '/api/v1/appointments/me';
   static const String customers = '/api/v1/customers';
+  static const String customersMe = '/api/v1/customers/me';
   static const String vehicles = '/api/v1/vehicles';
   static const String vehiclesMe = '/api/v1/vehicles/me';
   static const String customerRegistrations = '/api/v1/customer-registrations';

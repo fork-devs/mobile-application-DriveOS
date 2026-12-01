@@ -38,6 +38,9 @@ class GetCustomers {
   /// Fetches a customer by [customerId].
   Future<Customer> byId(String customerId) =>
       _repository.getCustomerById(customerId);
+
+  /// Fetches the authenticated customer's profile (`/customers/me`).
+  Future<Customer> me() => _repository.getMyCustomerProfile();
 }
 
 /// Use case that updates, deletes, or revalidates a customer.

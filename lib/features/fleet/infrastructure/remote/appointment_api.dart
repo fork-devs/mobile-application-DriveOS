@@ -60,6 +60,26 @@ class AppointmentApi {
         .toList();
   }
 
+  /// Lists appointments belonging to the authenticated customer (`/appointments/me`).
+  Future<List<AppointmentDto>> getMyAppointments({String? status}) async {
+    final response = await _apiClient.get(
+      ApiConstants.appointmentsMe,
+      queryParameters: {'status': ?status},
+    );
+    final list = response is List<dynamic>
+        ? response
+        : (response is Map<String, dynamic>
+              ? (response['content'] ??
+                        response['data'] ??
+                        response['items'] ??
+                        const <dynamic>[])
+                    as List<dynamic>
+              : const <dynamic>[]);
+    return list
+        .map((item) => AppointmentDto.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
   /// Fetches a single appointment by [appointmentId].
   Future<AppointmentDto> getAppointmentById(String appointmentId) async {
     final response = await _apiClient.get(
