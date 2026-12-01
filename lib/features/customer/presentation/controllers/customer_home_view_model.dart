@@ -32,34 +32,21 @@ class CustomerHomeViewModel extends ChangeNotifier {
 
   /// Creates a [CustomerHomeViewModel].
   CustomerHomeViewModel({
-    required ManageWorkOrders manageWorkOrders,
-    ManageQuotes? manageQuotes,
-    ManageCheckouts? manageCheckouts,
-    GetAnalytics? getAnalytics,
-    GetVehicles? getVehicles,
-    CreateVehicle? createVehicle,
-    ManageVehicle? manageVehicle,
-    GetBranchCatalog? getBranchCatalog,
-    ManageOperatingHours? manageOperatingHours,
-    CreateAppointment? createAppointment,
-    GetAppointments? getAppointments,
-    ManageTelemetryAndDiagnostics? manageTelemetry,
-    GetMyProfileContext? getMyProfileContext,
-    SessionStorage? sessionStorage,
-  }) : _manageWorkOrders = manageWorkOrders,
-       _manageQuotes = manageQuotes,
-       _manageCheckouts = manageCheckouts,
-       _getAnalytics = getAnalytics,
-       _getVehicles = getVehicles,
-       _createVehicle = createVehicle,
-       _manageVehicle = manageVehicle,
-       _getBranchCatalog = getBranchCatalog,
-       _manageOperatingHours = manageOperatingHours,
-       _createAppointment = createAppointment,
-       _getAppointments = getAppointments,
-       _manageTelemetry = manageTelemetry,
-       _getMyProfileContext = getMyProfileContext,
-       _sessionStorage = sessionStorage;
+    required this._manageWorkOrders,
+    this._manageQuotes,
+    this._manageCheckouts,
+    this._getAnalytics,
+    this._getVehicles,
+    this._createVehicle,
+    this._manageVehicle,
+    this._getBranchCatalog,
+    this._manageOperatingHours,
+    this._createAppointment,
+    this._getAppointments,
+    this._manageTelemetry,
+    this._getMyProfileContext,
+    this._sessionStorage,
+  });
 
   /// Whether portal data is currently loading.
   bool isLoading = false;
@@ -109,7 +96,7 @@ class CustomerHomeViewModel extends ChangeNotifier {
   String get activeBranchId => _sessionStorage?.activeBranchId ?? '';
 
   /// Authenticated customer email from [SessionStorage].
-  String get customerEmail => _sessionStorage?.userEmail ?? '';
+  String get customerEmail => _sessionStorage?.email ?? '';
 
   /// Returns DTC alerts loaded for [vehicleId].
   List<DtcAlert> dtcAlertsForVehicle(String vehicleId) =>
@@ -232,7 +219,10 @@ class CustomerHomeViewModel extends ChangeNotifier {
     if (_getMyProfileContext != null) {
       try {
         final profile = await _getMyProfileContext();
-        final ctxCustomerId = profile.customerId ?? '';
+        final ctxCustomerId =
+            (profile.customer?['customerId'] ?? profile.customer?['id'])
+                ?.toString() ??
+            '';
         if (ctxCustomerId.isNotEmpty) {
           _resolvedCustomerId = ctxCustomerId;
         }
