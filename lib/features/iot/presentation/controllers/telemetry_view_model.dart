@@ -137,7 +137,7 @@ class TelemetryViewModel extends ChangeNotifier {
   /// Loads OBD2 devices, active registrations, and DTC alerts for [branchId].
   Future<void> loadTelemetry([String? branchId]) async {
     final targetBranch = branchId ?? activeBranchId;
-    if (targetBranch.isEmpty) {
+    if (targetBranch.isEmpty && getVehicles == null) {
       devices = const [];
       registrations = const [];
       dtcAlerts = const [];
@@ -151,6 +151,7 @@ class TelemetryViewModel extends ChangeNotifier {
 
     try {
       final devicesFuture = () async {
+        if (targetBranch.isEmpty) return <Obd2Device>[];
         try {
           return await _manageDevices.listDevices(branchId: targetBranch);
         } catch (_) {
@@ -158,6 +159,7 @@ class TelemetryViewModel extends ChangeNotifier {
         }
       }();
       final regsFuture = () async {
+        if (targetBranch.isEmpty) return <Obd2DeviceRegistration>[];
         try {
           return await _manageDevices.listRegistrations(
             branchId: targetBranch,

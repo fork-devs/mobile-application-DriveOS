@@ -52,9 +52,18 @@ class EmployeeDashboardViewModel extends ChangeNotifier {
       if (!_sessionStorage.hasActiveBranch &&
           summary != null &&
           summary!.branchIds.isNotEmpty) {
+        final branchId = summary!.branchIds.first;
+        final branchName =
+            _sessionStorage.activeBranchName ?? 'Assigned Branch';
         await _sessionStorage.saveActiveBranch(
-          branchId: summary!.branchIds.first,
-          branchName: _sessionStorage.activeBranchName ?? 'Assigned Branch',
+          branchId: branchId,
+          branchName: branchName,
+        );
+        _eventBus?.emit(
+          ActiveBranchChangedEvent(
+            branchId: branchId,
+            branchName: branchName,
+          ),
         );
       }
       isLoading = false;
