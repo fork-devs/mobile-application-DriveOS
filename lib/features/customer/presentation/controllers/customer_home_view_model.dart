@@ -111,6 +111,44 @@ class CustomerHomeViewModel extends ChangeNotifier {
     return vehicleDtcAlerts.values.expand((alerts) => alerts).length;
   }
 
+  /// Fleet health ratio (`0.0` to `1.0`) computed per vehicle and weighted by
+  /// DTC alert severity so a single warning does not drop health to 0%.
+  double get fleetHealthRatio {
+    if (vehicles.isNotEmpty) {
+      var totalScore = 0.0;
+      var anyLoadedAlerts = false;
+      for (final vehicle in vehicles) {
+        final alerts = dtcAlertsForVehicle(vehicle.id);
+        if (alerts.isNotEmpty) anyLoadedAlerts = true;
+        var score = 1.0;
+        for (final alert in alerts) {
+          switch (alert.severity.toUpperCase()) {
+            case 'CRITICAL':
+            case 'HIGH':
+              score -= 0.40;
+            case 'WARNING':
+            case 'MEDIUM':
+              score -= 0.25;
+            default:
+              score -= 0.15;
+          }
+        }
+        totalScore += score.clamp(alerts.isEmpty ? 1.0 : 0.10, 1.0);
+      }
+      if (!anyLoadedAlerts && totalDtcAlertsCount > 0) {
+        final penalty = (totalDtcAlertsCount * 0.25) / vehicles.length;
+        return (1.0 - penalty).clamp(0.15, 1.0);
+      }
+      return (totalScore / vehicles.length).clamp(0.0, 1.0);
+    }
+
+    final count = summary?.activeVehiclesCount ?? 0;
+    if (count <= 0) return 1.0;
+    if (totalDtcAlertsCount <= 0) return 1.0;
+    final penalty = (totalDtcAlertsCount * 0.25) / count;
+    return (1.0 - penalty).clamp(0.15, 1.0);
+  }
+
   /// Whether the work order associated with [quote] has already been paid.
   bool isQuotePaid(Quote quote) {
     final matchingOrder =

@@ -390,10 +390,7 @@ class _SummaryTab extends StatelessWidget {
     final pendingQuotesCount =
         summary?.pendingQuotesCount ?? pendingQuotes.length;
 
-    final healthRatio = vehiclesCount <= 0
-        ? 1.0
-        : ((vehiclesCount - dtcCount.clamp(0, vehiclesCount)) / vehiclesCount)
-              .clamp(0.0, 1.0);
+    final healthRatio = vm?.fleetHealthRatio ?? 1.0;
     final healthPercent = (healthRatio * 100).round();
 
     return DriveOSPullToRefresh(
@@ -454,6 +451,7 @@ class _SummaryTab extends StatelessWidget {
             activeDtcAlertsCount: dtcCount,
             activeWorkOrdersCount: activeOrdersCount,
             pendingQuotesCount: pendingQuotesCount,
+            healthRatioOverride: healthRatio,
           ),
           if (vm != null && vm!.workOrders.isNotEmpty) ...[
             const SizedBox(height: 14),
