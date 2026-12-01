@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
+import 'package:mobile_application_driveos/core/network/branch_name_resolver.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/analytics/application/analytics_application.dart';
 import 'package:mobile_application_driveos/features/analytics/domain/analytics_domain.dart';
@@ -49,22 +50,31 @@ class EmployeeDashboardViewModel extends ChangeNotifier {
 
     try {
       summary = await _getAnalytics.employeeSummary();
-      if (!_sessionStorage.hasActiveBranch &&
-          summary != null &&
-          summary!.branchIds.isNotEmpty) {
-        final branchId = summary!.branchIds.first;
-        final branchName =
-            _sessionStorage.activeBranchName ?? 'Assigned Branch';
+      final currentName = _sessionStorage.activeBranchName ?? '';
+      final needsBranch = !_sessionStorage.hasActiveBranch ||
+          currentName.isEmpty ||
+          currentName == 'Assigned Branch';
+      if (needsBranch && summary != null && summary!.branchIds.isNotEmpty) {
+        final branchId = _sessionStorage.hasActiveBranch
+            ? (_sessionStorage.activeBranchId ?? summary!.branchIds.first)
+            : summary!.branchIds.first;
+        final resolvedName = await resolveBranchDisplayName(branchId);
+        final branchName = (resolvedName != null && resolvedName.isNotEmpty)
+            ? resolvedName
+            : (currentName.isNotEmpty ? currentName : 'Assigned Branch');
+        final wasUnset = !_sessionStorage.hasActiveBranch;
         await _sessionStorage.saveActiveBranch(
           branchId: branchId,
           branchName: branchName,
         );
-        _eventBus?.emit(
-          ActiveBranchChangedEvent(
-            branchId: branchId,
-            branchName: branchName,
-          ),
-        );
+        if (wasUnset) {
+          _eventBus?.emit(
+            ActiveBranchChangedEvent(
+              branchId: branchId,
+              branchName: branchName,
+            ),
+          );
+        }
       }
       isLoading = false;
       notifyListeners();

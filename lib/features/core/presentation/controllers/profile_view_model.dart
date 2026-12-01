@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
+import 'package:mobile_application_driveos/core/network/branch_name_resolver.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
+import 'package:mobile_application_driveos/features/analytics/application/analytics_application.dart';
 import 'package:mobile_application_driveos/features/core/application/core_application.dart';
 import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
 
@@ -137,12 +140,38 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       profileContext = await _getMyProfileContext();
+      await _ensureBranchContext();
       isLoading = false;
       notifyListeners();
     } catch (error) {
       errorMessage = error.toString().replaceFirst('Exception: ', '');
       isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _ensureBranchContext() async {
+    var branchId = _sessionStorage.activeBranchId ?? '';
+    final currentName = _sessionStorage.activeBranchName ?? '';
+    if (branchId.isEmpty &&
+        profileContext?.employee != null &&
+        getIt.isRegistered<GetAnalytics>()) {
+      try {
+        final summary = await getIt<GetAnalytics>().employeeSummary();
+        if (summary.branchIds.isNotEmpty) {
+          branchId = summary.branchIds.first;
+        }
+      } catch (_) {}
+    }
+    if (branchId.isEmpty) return;
+    if (currentName.isNotEmpty && currentName != 'Assigned Branch') return;
+
+    final resolvedName = await resolveBranchDisplayName(branchId);
+    if (resolvedName != null && resolvedName.isNotEmpty) {
+      await _sessionStorage.saveActiveBranch(
+        branchId: branchId,
+        branchName: resolvedName,
+      );
     }
   }
 
