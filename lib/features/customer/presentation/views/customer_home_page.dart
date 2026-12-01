@@ -17,6 +17,7 @@ import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
 import 'package:mobile_application_driveos/features/billing/domain/billing_domain.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/controllers/customer_home_view_model.dart';
+import 'package:mobile_application_driveos/features/customer/presentation/views/customer_schedule_appointment_page.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/views/customer_vehicle_detail_page.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/widgets/customer_analytics_charts.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/widgets/customer_booking_and_vehicle_sheets.dart';
@@ -68,6 +69,14 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       MaterialPageRoute<void>(
         builder: (_) =>
             CustomerVehicleDetailPage(vehicleId: vehicle.id, viewModel: vm),
+      ),
+    );
+  }
+
+  void _openScheduleAppointment(CustomerHomeViewModel vm) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CustomerScheduleAppointmentPage(viewModel: vm),
       ),
     );
   }
@@ -160,7 +169,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         final email = vm?.customerEmail ?? '';
         final headerTitle = switch (_selectedTab) {
           1 => loc.translate('customer_vehicles_tab'),
-          2 => loc.translate('appointments_tab'),
+          2 => loc.translate('customer_appointments_tab'),
           3 => loc.translate('customer_orders_tab'),
           4 => loc.translate('customer_payments_tab'),
           _ => loc.translate('customer_portal_title'),
@@ -191,8 +200,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
               key: const Key('fab_customer_book'),
               label: loc.translate('book_appointment'),
               icon: Icons.calendar_today_rounded,
-              onPressed: () =>
-                  showCustomerScheduleAppointmentSheet(context, vm),
+              onPressed: () => _openScheduleAppointment(vm),
             ),
           );
         }
@@ -244,10 +252,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                         _AppointmentsTab(
                           vm: vm,
                           onSchedule: vm != null && hasVehicles
-                              ? () => showCustomerScheduleAppointmentSheet(
-                                    context,
-                                    vm,
-                                  )
+                              ? () => _openScheduleAppointment(vm)
                               : null,
                         ),
                         _OrdersTab(
@@ -287,7 +292,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                 key: const Key('customer_nav_appointments'),
                 icon: Icons.calendar_today_outlined,
                 selectedIcon: Icons.calendar_month_rounded,
-                label: loc.translate('appointments_tab'),
+                label: loc.translate('customer_appointments_tab'),
               ),
               DriveOSNavItem(
                 key: const Key('customer_nav_orders'),
