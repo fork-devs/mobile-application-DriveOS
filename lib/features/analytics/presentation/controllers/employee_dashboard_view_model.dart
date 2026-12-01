@@ -67,7 +67,7 @@ class EmployeeDashboardViewModel extends ChangeNotifier {
           final resolvedName = await resolveBranchDisplayName(branchId);
           final branchName = (resolvedName != null && resolvedName.isNotEmpty)
               ? resolvedName
-              : (currentName.isNotEmpty ? currentName : 'Assigned Branch');
+              : (currentName != 'Assigned Branch' ? currentName : '');
           final wasUnset = !_sessionStorage.hasActiveBranch;
           await _sessionStorage.saveActiveBranch(
             branchId: branchId,
