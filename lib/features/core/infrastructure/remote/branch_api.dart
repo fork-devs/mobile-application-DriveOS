@@ -10,13 +10,24 @@ class BranchApi {
   /// Creates a [BranchApi] backed by [_apiClient].
   const BranchApi(this._apiClient);
 
-  /// Lists all branches belonging to [workshopId].
-  Future<List<BranchDto>> getBranchesByWorkshop(String workshopId) async {
+  /// Lists all branches belonging to [workshopId], or all accessible active
+  /// branches for the authenticated user when [workshopId] is omitted.
+  Future<List<BranchDto>> getBranchesByWorkshop([String? workshopId]) async {
     final response = await _apiClient.get(
       ApiConstants.branches,
-      queryParameters: {'workshopId': workshopId},
+      queryParameters: workshopId != null && workshopId.isNotEmpty
+          ? {'workshopId': workshopId}
+          : null,
     );
-    final list = response as List<dynamic>;
+    final list = response is List<dynamic>
+        ? response
+        : (response is Map<String, dynamic>
+              ? (response['content'] ??
+                        response['data'] ??
+                        response['items'] ??
+                        const <dynamic>[])
+                    as List<dynamic>
+              : const <dynamic>[]);
     return list
         .map((item) => BranchDto.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -32,7 +43,15 @@ class BranchApi {
           ? {'workshopId': workshopId}
           : null,
     );
-    final list = response as List<dynamic>;
+    final list = response is List<dynamic>
+        ? response
+        : (response is Map<String, dynamic>
+              ? (response['content'] ??
+                        response['data'] ??
+                        response['items'] ??
+                        const <dynamic>[])
+                    as List<dynamic>
+              : const <dynamic>[]);
     return list
         .map(
           (item) => CustomerBranchCatalogItemDto.fromJson(

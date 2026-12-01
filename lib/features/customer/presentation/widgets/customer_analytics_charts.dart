@@ -19,6 +19,9 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
   /// Number of pending quotes.
   final int pendingQuotesCount;
 
+  /// Optional precomputed fleet health ratio (`0.0` to `1.0`).
+  final double? healthRatioOverride;
+
   /// Creates a [CustomerFleetHealthRingChart].
   const CustomerFleetHealthRingChart({
     super.key,
@@ -26,6 +29,7 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
     required this.activeDtcAlertsCount,
     required this.activeWorkOrdersCount,
     required this.pendingQuotesCount,
+    this.healthRatioOverride,
   });
 
   @override
@@ -39,9 +43,11 @@ class CustomerFleetHealthRingChart extends StatelessWidget {
         activeWorkOrdersCount +
         pendingQuotesCount;
 
-    final healthRatio = activeVehiclesCount <= 0
-        ? 1.0
-        : (healthyVehicles / activeVehiclesCount).clamp(0.0, 1.0);
+    final healthRatio =
+        healthRatioOverride ??
+        (activeVehiclesCount <= 0
+            ? 1.0
+            : (healthyVehicles / activeVehiclesCount).clamp(0.0, 1.0));
     final healthPercent = (healthRatio * 100).round();
 
     final segments = <_RingSegment>[

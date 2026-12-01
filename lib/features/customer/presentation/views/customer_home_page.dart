@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
@@ -17,11 +18,12 @@ import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
 import 'package:mobile_application_driveos/features/billing/domain/billing_domain.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/controllers/customer_home_view_model.dart';
+import 'package:mobile_application_driveos/features/customer/presentation/views/customer_schedule_appointment_page.dart';
+import 'package:mobile_application_driveos/features/customer/presentation/views/customer_vehicle_detail_page.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/widgets/customer_analytics_charts.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/widgets/customer_booking_and_vehicle_sheets.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
-import 'package:mobile_application_driveos/features/iot/presentation/views/live_sensors_monitor_page.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/views/work_order_detail_page.dart';
 
@@ -54,32 +56,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     _viewModel?.load();
   }
 
-  Future<void> _pickAndUploadVehiclePhoto(Vehicle vehicle) async {
-    final vm = _viewModel;
-    if (vm == null) return;
-    final loc = AppLocalizations.of(context);
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-      maxWidth: 1600,
-    );
-    if (picked == null || !mounted) return;
-
-    final ok = await vm.uploadVehiclePhoto(
-      vehicleId: vehicle.id,
-      filePath: picked.path,
-    );
-    if (!mounted) return;
-    DriveOSToast.show(
-      context,
-      ok
-          ? loc.translate('vehicle_photo_updated')
-          : (vm.errorMessage ?? loc.translate('unable_update_vehicle_photo')),
-      type: ok ? DriveOSToastType.success : DriveOSToastType.error,
-    );
-  }
-
   void _openWorkOrder(WorkOrder order) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -89,13 +65,19 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     );
   }
 
-  void _openVehicleObd2(Vehicle vehicle) {
+  void _openVehicleDetail(CustomerHomeViewModel vm, Vehicle vehicle) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => LiveSensorsMonitorPage(
-          vehicleId: vehicle.id,
-          vehicleLabel: '${vehicle.plate} · ${vehicle.brand} ${vehicle.model}',
-        ),
+        builder: (_) =>
+            CustomerVehicleDetailPage(vehicleId: vehicle.id, viewModel: vm),
+      ),
+    );
+  }
+
+  void _openScheduleAppointment(CustomerHomeViewModel vm) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CustomerScheduleAppointmentPage(viewModel: vm),
       ),
     );
   }
@@ -138,7 +120,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Copy the official Mercado Pago checkout link to complete your payment in a browser.',
+              'Tap "Open in Browser" to complete your payment, or press and hold it to copy the link.',
               style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
             ),
             const SizedBox(height: 12),
@@ -158,6 +140,31 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           ),
           FilledButton.icon(
             onPressed: () async {
+              final uri = Uri.tryParse(session.checkoutUrl);
+              var launched = false;
+              if (uri != null) {
+                try {
+                  launched = await launchUrl(
+                    uri,
+                    mode: LaunchMode.externalApplication,
+                  );
+                } catch (_) {
+                  launched = false;
+                }
+              }
+              if (!dialogCtx.mounted) return;
+              if (launched) {
+                Navigator.of(dialogCtx).pop();
+                await vm.load();
+              } else if (mounted) {
+                DriveOSToast.show(
+                  context,
+                  'Could not open browser. Hold button to copy link.',
+                  type: DriveOSToastType.error,
+                );
+              }
+            },
+            onLongPress: () async {
               await Clipboard.setData(ClipboardData(text: session.checkoutUrl));
               if (!dialogCtx.mounted) return;
               Navigator.of(dialogCtx).pop();
@@ -168,8 +175,8 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                 type: DriveOSToastType.success,
               );
             },
-            icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Copy Link'),
+            icon: const Icon(Icons.open_in_browser_rounded, size: 16),
+            label: const Text('Open in Browser'),
           ),
         ],
       ),
@@ -188,7 +195,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         final email = vm?.customerEmail ?? '';
         final headerTitle = switch (_selectedTab) {
           1 => loc.translate('customer_vehicles_tab'),
-          2 => loc.translate('appointments_tab'),
+          2 => loc.translate('customer_appointments_tab'),
           3 => loc.translate('customer_orders_tab'),
           4 => loc.translate('customer_payments_tab'),
           _ => loc.translate('customer_portal_title'),
@@ -204,7 +211,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         Widget? fab;
         if (vm != null && _selectedTab == 1) {
           fab = Padding(
-            padding: const EdgeInsets.only(bottom: 72),
+            padding: const EdgeInsets.only(bottom: 4),
             child: DriveOSPrimaryPillButton(
               key: const Key('fab_customer_add_vehicle'),
               label: 'Add Vehicle',
@@ -214,13 +221,12 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           );
         } else if (vm != null && _selectedTab == 2 && hasVehicles) {
           fab = Padding(
-            padding: const EdgeInsets.only(bottom: 72),
+            padding: const EdgeInsets.only(bottom: 4),
             child: DriveOSPrimaryPillButton(
               key: const Key('fab_customer_book'),
               label: loc.translate('book_appointment'),
               icon: Icons.calendar_today_rounded,
-              onPressed: () =>
-                  showCustomerScheduleAppointmentSheet(context, vm),
+              onPressed: () => _openScheduleAppointment(vm),
             ),
           );
         }
@@ -262,8 +268,9 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                         ),
                         _VehiclesTab(
                           vm: vm,
-                          onUploadPhoto: _pickAndUploadVehiclePhoto,
-                          onOpenObd2: _openVehicleObd2,
+                          onOpenDetail: vm != null
+                              ? (v) => _openVehicleDetail(vm, v)
+                              : null,
                           onAddVehicle: vm != null
                               ? () => _openAddVehicle(vm)
                               : null,
@@ -271,15 +278,14 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                         _AppointmentsTab(
                           vm: vm,
                           onSchedule: vm != null && hasVehicles
-                              ? () => showCustomerScheduleAppointmentSheet(
-                                    context,
-                                    vm,
-                                  )
+                              ? () => _openScheduleAppointment(vm)
                               : null,
                         ),
                         _OrdersTab(
                           orders: vm?.workOrders ?? const [],
+                          vehicles: vm?.vehicles ?? const [],
                           onOpenOrder: _openWorkOrder,
+                          onRefresh: () => vm?.load() ?? Future.value(),
                         ),
                         _QuotesTab(
                           vm: vm,
@@ -313,7 +319,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                 key: const Key('customer_nav_appointments'),
                 icon: Icons.calendar_today_outlined,
                 selectedIcon: Icons.calendar_month_rounded,
-                label: loc.translate('appointments_tab'),
+                label: loc.translate('customer_appointments_tab'),
               ),
               DriveOSNavItem(
                 key: const Key('customer_nav_orders'),
@@ -411,10 +417,7 @@ class _SummaryTab extends StatelessWidget {
     final pendingQuotesCount =
         summary?.pendingQuotesCount ?? pendingQuotes.length;
 
-    final healthRatio = vehiclesCount <= 0
-        ? 1.0
-        : ((vehiclesCount - dtcCount.clamp(0, vehiclesCount)) / vehiclesCount)
-              .clamp(0.0, 1.0);
+    final healthRatio = vm?.fleetHealthRatio ?? 1.0;
     final healthPercent = (healthRatio * 100).round();
 
     return DriveOSPullToRefresh(
@@ -475,6 +478,7 @@ class _SummaryTab extends StatelessWidget {
             activeDtcAlertsCount: dtcCount,
             activeWorkOrdersCount: activeOrdersCount,
             pendingQuotesCount: pendingQuotesCount,
+            healthRatioOverride: healthRatio,
           ),
           if (vm != null && vm!.workOrders.isNotEmpty) ...[
             const SizedBox(height: 14),
@@ -493,13 +497,19 @@ class _SummaryTab extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             ...activeOrders.take(2).map(
-                  (order) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _WorkOrderSummaryCard(
-                      order: order,
-                      onTap: () => onOpenWorkOrder(order),
-                    ),
-                  ),
+                  (order) {
+                    final vehicle = vm?.vehicles
+                        .where((v) => v.id == order.vehicleId)
+                        .firstOrNull;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _WorkOrderSummaryCard(
+                        order: order,
+                        vehicle: vehicle,
+                        onTap: () => onOpenWorkOrder(order),
+                      ),
+                    );
+                  },
                 ),
           ],
           if (vm != null &&
@@ -528,22 +538,34 @@ class _SummaryTab extends StatelessWidget {
                       vm!.canPayQuote(q),
                 )
                 .map(
-                  (q) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _CustomerQuoteCard(
-                      quote: q,
-                      isPaid: vm!.isQuotePaid(q),
-                      canApprove:
-                          q.status.toUpperCase() == 'PENDING' ||
-                          q.status.toUpperCase() == 'DRAFT',
-                      canPay: vm!.canPayQuote(q),
-                      isBusy: vm!.busyQuoteId == q.id,
-                      isPaying: vm!.payingQuoteId == q.id,
-                      onApprove: () => onApproveQuote(q),
-                      onReject: () => onRejectQuote(q),
-                      onPay: () => onPayQuote(q),
-                    ),
-                  ),
+                  (q) {
+                    final order = vm!.workOrders
+                        .where((o) => o.orderId == q.workOrderId)
+                        .firstOrNull;
+                    final vehicle = order == null
+                        ? null
+                        : vm!.vehicles
+                              .where((v) => v.id == order.vehicleId)
+                              .firstOrNull;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _CustomerQuoteCard(
+                        quote: q,
+                        workOrder: order,
+                        vehicle: vehicle,
+                        isPaid: vm!.isQuotePaid(q),
+                        canApprove:
+                            q.status.toUpperCase() == 'PENDING' ||
+                            q.status.toUpperCase() == 'DRAFT',
+                        canPay: vm!.canPayQuote(q),
+                        isBusy: vm!.busyQuoteId == q.id,
+                        isPaying: vm!.payingQuoteId == q.id,
+                        onApprove: () => onApproveQuote(q),
+                        onReject: () => onRejectQuote(q),
+                        onPay: () => onPayQuote(q),
+                      ),
+                    );
+                  },
                 ),
           ],
         ],
@@ -654,69 +676,70 @@ class _WelcomeHeroCard extends StatelessWidget {
 class _VehiclesTab extends StatelessWidget {
   const _VehiclesTab({
     required this.vm,
-    required this.onUploadPhoto,
-    required this.onOpenObd2,
+    required this.onOpenDetail,
     required this.onAddVehicle,
   });
 
   final CustomerHomeViewModel? vm;
-  final ValueChanged<Vehicle> onUploadPhoto;
-  final ValueChanged<Vehicle> onOpenObd2;
+  final ValueChanged<Vehicle>? onOpenDetail;
   final VoidCallback? onAddVehicle;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final vehicles = vm?.vehicles ?? const <Vehicle>[];
+    final Widget content;
     if (vehicles.isEmpty) {
-      return DriveOSPullToRefresh(
-        skeleton: const DriveOSSkeletonDetail(),
-        onRefresh: () => vm?.load() ?? Future.value(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-          children: [
-            _CustomerMessageCard(
-              icon: Icons.directions_car_outlined,
-              color: DriveOSColors.primaryBlue,
-              title: loc.translate('customer_no_vehicles'),
-              subtitle:
-                  'Register your vehicle to track maintenance history, OBD-II health, and schedule visits.',
-              actionLabel: onAddVehicle != null ? 'Register Vehicle' : null,
-              onAction: onAddVehicle,
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-      itemCount: vehicles.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final v = vehicles[index];
-        final isUploading = vm?.uploadingVehicleId == v.id;
-        final hasImage = v.imageUrl != null && v.imageUrl!.isNotEmpty;
-        final alerts = vm?.dtcAlertsForVehicle(v.id) ?? const <DtcAlert>[];
-
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: DriveOSColors.borderSlate),
+      content = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        children: [
+          _CustomerMessageCard(
+            icon: Icons.directions_car_outlined,
+            color: DriveOSColors.primaryBlue,
+            title: loc.translate('customer_no_vehicles'),
+            subtitle:
+                'Register your vehicle to track maintenance history, OBD-II health, and schedule visits.',
+            actionLabel: onAddVehicle != null ? 'Register Vehicle' : null,
+            onAction: onAddVehicle,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        ],
+      );
+    } else {
+      content = ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        itemCount: vehicles.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final v = vehicles[index];
+          final hasImage = v.imageUrl != null && v.imageUrl!.isNotEmpty;
+          final alerts = vm?.dtcAlertsForVehicle(v.id) ?? const <DtcAlert>[];
+
+          return DriveOSTactileCard(
+            key: Key('vehicle_card_${v.id}'),
+            onTap: onOpenDetail != null ? () => onOpenDetail!(v) : null,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: DriveOSColors.borderSlate),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     child: SizedBox(
-                      width: 56,
-                      height: 56,
+                      width: 64,
+                      height: 64,
                       child: hasImage
                           ? Image.network(
                               v.imageUrl!,
@@ -738,98 +761,89 @@ class _VehiclesTab extends StatelessWidget {
                       children: [
                         Text(
                           '${v.brand} ${v.model} (${v.year})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             fontSize: 15,
                             color: DriveOSColors.graphiteText,
                           ),
                         ),
-                        Text(
-                          v.plate,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: DriveOSColors.graphiteText.withValues(
-                              alpha: 0.65,
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: DriveOSColors.warmNeutral,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: DriveOSColors.borderSlate,
+                                ),
+                              ),
+                              child: Text(
+                                v.plate,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  fontFamily: 'monospace',
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    (alerts.isNotEmpty
+                                            ? DriveOSColors.severityCrimson
+                                            : DriveOSColors.secondaryTeal)
+                                        .withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                alerts.isNotEmpty
+                                    ? '${alerts.length} DTC'
+                                    : 'OBD-II OK',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: alerts.isNotEmpty
+                                      ? DriveOSColors.severityCrimson
+                                      : DriveOSColors.secondaryTeal,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    key: Key('btn_upload_vehicle_photo_${v.id}'),
-                    tooltip: loc.translate('upload_vehicle_photo'),
-                    onPressed: isUploading ? null : () => onUploadPhoto(v),
-                    icon: isUploading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(
-                            Icons.add_a_photo_outlined,
-                            color: DriveOSColors.primaryBlue,
-                          ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: Color(0xFF94A3B8),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (alerts.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: DriveOSColors.severityCrimson.withValues(
-                          alpha: 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${alerts.length} DTC ${alerts.length == 1 ? 'Alert' : 'Alerts'}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: DriveOSColors.severityCrimson,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: DriveOSColors.secondaryTeal.withValues(
-                          alpha: 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: const Text(
-                        'OBD-II OK',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: DriveOSColors.secondaryTeal,
-                        ),
-                      ),
-                    ),
-                  const Spacer(),
-                  OutlinedButton.icon(
-                    onPressed: () => onOpenObd2(v),
-                    icon: const Icon(Icons.sensors_rounded, size: 16),
-                    label: const Text('Live Sensors'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      );
+    }
+
+    return DriveOSPullToRefresh(
+      skeleton: const DriveOSSkeletonDetail(),
+      onRefresh: () => vm?.load() ?? Future.value(),
+      child: content,
     );
   }
 }
@@ -843,61 +857,73 @@ class _AppointmentsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appointments = vm?.appointments ?? const <Appointment>[];
+    final Widget content;
     if (appointments.isEmpty) {
-      return DriveOSPullToRefresh(
-        skeleton: const DriveOSSkeletonDetail(),
-        onRefresh: () => vm?.load() ?? Future.value(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-          children: [
-            _CustomerMessageCard(
-              icon: Icons.calendar_today_outlined,
-              color: DriveOSColors.primaryBlue,
-              title: 'No upcoming appointments',
-              subtitle:
-                  'Select a workshop branch and time slot to schedule your next service visit.',
-              actionLabel: onSchedule != null ? 'Schedule Appointment' : null,
-              onAction: onSchedule,
-            ),
-          ],
-        ),
+      content = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        children: [
+          _CustomerMessageCard(
+            icon: Icons.calendar_today_outlined,
+            color: DriveOSColors.primaryBlue,
+            title: 'No upcoming appointments',
+            subtitle:
+                'Select a workshop branch and time slot to schedule your next service visit.',
+            actionLabel: onSchedule != null ? 'Schedule Appointment' : null,
+            onAction: onSchedule,
+          ),
+        ],
+      );
+    } else {
+      content = ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        itemCount: appointments.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final apt = appointments[index];
+          final branch = vm?.branches
+              .where((b) => b.branchId == apt.branchId)
+              .firstOrNull;
+          final vehicle = vm?.vehicles
+              .where((v) => v.id == apt.vehicleId)
+              .firstOrNull;
+          return CustomerUpcomingAppointmentCard(
+            appointment: apt,
+            branch: branch,
+            vehicle: vehicle,
+          );
+        },
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-      itemCount: appointments.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final apt = appointments[index];
-        final branch = vm?.branches
-            .where((b) => b.branchId == apt.branchId)
-            .firstOrNull;
-        final vehicle = vm?.vehicles
-            .where((v) => v.id == apt.vehicleId)
-            .firstOrNull;
-        return CustomerUpcomingAppointmentCard(
-          appointment: apt,
-          branch: branch,
-          vehicle: vehicle,
-        );
-      },
+    return DriveOSPullToRefresh(
+      skeleton: const DriveOSSkeletonDetail(),
+      onRefresh: () => vm?.load() ?? Future.value(),
+      child: content,
     );
   }
 }
 
 class _OrdersTab extends StatelessWidget {
-  const _OrdersTab({required this.orders, required this.onOpenOrder});
+  const _OrdersTab({
+    required this.orders,
+    required this.vehicles,
+    required this.onOpenOrder,
+    required this.onRefresh,
+  });
 
   final List<WorkOrder> orders;
+  final List<Vehicle> vehicles;
   final ValueChanged<WorkOrder> onOpenOrder;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final Widget content;
     if (orders.isEmpty) {
-      return ListView(
+      content = ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
         children: [
@@ -910,94 +936,291 @@ class _OrdersTab extends StatelessWidget {
           ),
         ],
       );
+    } else {
+      content = ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        itemCount: orders.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final order = orders[index];
+          final vehicle = vehicles
+              .where((v) => v.id == order.vehicleId)
+              .firstOrNull;
+          return _WorkOrderSummaryCard(
+            order: order,
+            vehicle: vehicle,
+            onTap: () => onOpenOrder(order),
+          );
+        },
+      );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-      itemCount: orders.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final order = orders[index];
-        return _WorkOrderSummaryCard(
-          order: order,
-          onTap: () => onOpenOrder(order),
-        );
-      },
+    return DriveOSPullToRefresh(
+      skeleton: const DriveOSSkeletonDetail(),
+      onRefresh: onRefresh,
+      child: content,
     );
   }
 }
 
 class _WorkOrderSummaryCard extends StatelessWidget {
   final WorkOrder order;
+  final Vehicle? vehicle;
   final VoidCallback onTap;
 
-  const _WorkOrderSummaryCard({required this.order, required this.onTap});
+  const _WorkOrderSummaryCard({
+    required this.order,
+    this.vehicle,
+    required this.onTap,
+  });
+
+  static Color _statusColor(String status) {
+    return switch (status.toUpperCase()) {
+      'COMPLETED' || 'CLOSED' || 'PAID' => DriveOSColors.preventiveGreen,
+      'IN_PROGRESS' || 'DIAGNOSIS' || 'IN_DIAGNOSIS' =>
+        DriveOSColors.primaryBlue,
+      'WAITING_PARTS' || 'PENDING' || 'OPEN' || 'RECEIVED' =>
+        DriveOSColors.severityAmber,
+      _ => DriveOSColors.secondaryTeal,
+    };
+  }
+
+  static double _progressForStatus(String status) {
+    return switch (status.toUpperCase()) {
+      'DELIVERED' || 'COMPLETED' || 'CLOSED' || 'PAID' => 1.0,
+      'READY' => 0.9,
+      'IN_QUALITY_CONTROL' => 0.75,
+      'IN_PROGRESS' || 'DIAGNOSIS' || 'IN_DIAGNOSIS' => 0.5,
+      'QUOTED' || 'APPROVED' => 0.25,
+      _ => 0.0,
+    };
+  }
+
+  static String _statusLabel(String status) {
+    return switch (status.toUpperCase()) {
+      'OPEN' => 'Open',
+      'RECEIVED' => 'Received',
+      'IN_DIAGNOSIS' || 'DIAGNOSIS' => 'In Diagnosis',
+      'QUOTED' => 'Quoted',
+      'APPROVED' => 'Approved',
+      'IN_PROGRESS' => 'In Progress',
+      'IN_QUALITY_CONTROL' => 'Quality Control',
+      'READY' => 'Ready',
+      'COMPLETED' => 'Completed',
+      'PAID' => 'Paid',
+      'CLOSED' => 'Closed',
+      'CANCELED' || 'CANCELLED' => 'Canceled',
+      'REJECTED' => 'Rejected',
+      _ => status
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+          .join(' '),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
+    final statusColor = _statusColor(order.status);
+    final itemsTotal = order.items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.laborPrice,
+    );
+    final totalAmount = order.totalAmount ?? itemsTotal;
+    final progress = _progressForStatus(order.status);
+    final openedLabel = order.openedAt != null
+        ? DateFormat('d MMM, HH:mm').format(order.openedAt!.toLocal())
+        : null;
+    final displayTitle = (order.title != null && order.title!.trim().isNotEmpty)
+        ? order.title!.trim()
+        : ((order.customerConcern != null &&
+                  order.customerConcern!.trim().isNotEmpty)
+              ? order.customerConcern!.trim()
+              : order.number);
+    final vehicleTitle = vehicle != null
+        ? '${vehicle!.brand} ${vehicle!.model}'.trim()
+        : '';
+    final vehiclePlate = vehicle?.plate ?? '';
+
     return DriveOSTactileCard(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: DriveOSColors.borderSlate),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  order.number,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: DriveOSColors.primaryBlue,
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
-                Row(
-                  children: [
-                    Text(
-                      order.status,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: DriveOSColors.graphiteText,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: Color(0xFF0F172A),
+                          letterSpacing: -0.2,
+                        ),
                       ),
+                      if (displayTitle != order.number)
+                        Text(
+                          order.number,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withAlpha(22),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _statusLabel(order.status),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: DriveOSColors.primaryBlue,
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
+            if (vehicleTitle.isNotEmpty || vehiclePlate.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      vehicleTitle.isNotEmpty ? vehicleTitle : 'Vehicle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: DriveOSColors.graphiteText,
+                      ),
+                    ),
+                  ),
+                  if (vehiclePlate.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: DriveOSColors.warmNeutral,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: DriveOSColors.borderSlate),
+                      ),
+                      child: Text(
+                        vehiclePlate,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
             if (order.diagnosis != null && order.diagnosis!.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
                 order.diagnosis!,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: DriveOSColors.graphiteText.withValues(alpha: 0.72),
-                ),
-              ),
-            ],
-            if ((order.totalAmount ?? 0) > 0) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Total: S/ ${order.totalAmount!.toStringAsFixed(2)}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: DriveOSColors.graphiteText,
+                  color: Color(0xFF64748B),
                 ),
               ),
             ],
+            if (openedLabel != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                openedLabel,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 4,
+                backgroundColor: const Color(0xFFF1F5F9),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  progress >= 1.0
+                      ? DriveOSColors.preventiveGreen
+                      : DriveOSColors.primaryBlue,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'S/ ${NumberFormat('#,##0.00', 'en_US').format(totalAmount)}',
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: DriveOSColors.primaryBlue,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Color(0xFF94A3B8),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -1022,51 +1245,65 @@ class _QuotesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final quotes = vm?.quotes ?? const <Quote>[];
+    final Widget content;
     if (quotes.isEmpty) {
-      return DriveOSPullToRefresh(
-        skeleton: const DriveOSSkeletonDetail(),
-        onRefresh: () => vm?.load() ?? Future.value(),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-          children: [
-            _CustomerMessageCard(
-              icon: Icons.receipt_long_outlined,
-              color: DriveOSColors.severityAmber,
-              title: loc.translate('customer_no_quotes'),
-              subtitle:
-                  'When the workshop issues a quote for your vehicle, you can review, approve, and pay it here.',
-            ),
-          ],
-        ),
+      content = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        children: [
+          _CustomerMessageCard(
+            icon: Icons.receipt_long_outlined,
+            color: DriveOSColors.severityAmber,
+            title: loc.translate('customer_no_quotes'),
+            subtitle:
+                'When the workshop issues a quote for your vehicle, you can review, approve, and pay it here.',
+          ),
+        ],
+      );
+    } else {
+      content = ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        itemCount: quotes.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (context, index) {
+          final q = quotes[index];
+          final upperStatus = q.status.toUpperCase();
+          final order = vm?.workOrders
+              .where((o) => o.orderId == q.workOrderId)
+              .firstOrNull;
+          final vehicle = order == null
+              ? null
+              : vm?.vehicles.where((v) => v.id == order.vehicleId).firstOrNull;
+          return _CustomerQuoteCard(
+            quote: q,
+            workOrder: order,
+            vehicle: vehicle,
+            isPaid: vm?.isQuotePaid(q) ?? false,
+            canApprove: upperStatus == 'PENDING' || upperStatus == 'DRAFT',
+            canPay: vm?.canPayQuote(q) ?? false,
+            isBusy: vm?.busyQuoteId == q.id,
+            isPaying: vm?.payingQuoteId == q.id,
+            onApprove: () => onApprove(q.id),
+            onReject: () => onReject(q.id),
+            onPay: () => onPay(q),
+          );
+        },
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-      itemCount: quotes.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final q = quotes[index];
-        final upperStatus = q.status.toUpperCase();
-        return _CustomerQuoteCard(
-          quote: q,
-          isPaid: vm?.isQuotePaid(q) ?? false,
-          canApprove: upperStatus == 'PENDING' || upperStatus == 'DRAFT',
-          canPay: vm?.canPayQuote(q) ?? false,
-          isBusy: vm?.busyQuoteId == q.id,
-          isPaying: vm?.payingQuoteId == q.id,
-          onApprove: () => onApprove(q.id),
-          onReject: () => onReject(q.id),
-          onPay: () => onPay(q),
-        );
-      },
+    return DriveOSPullToRefresh(
+      skeleton: const DriveOSSkeletonDetail(),
+      onRefresh: () => vm?.load() ?? Future.value(),
+      child: content,
     );
   }
 }
 
 class _CustomerQuoteCard extends StatelessWidget {
   final Quote quote;
+  final WorkOrder? workOrder;
+  final Vehicle? vehicle;
   final bool isPaid;
   final bool canApprove;
   final bool canPay;
@@ -1078,6 +1315,8 @@ class _CustomerQuoteCard extends StatelessWidget {
 
   const _CustomerQuoteCard({
     required this.quote,
+    this.workOrder,
+    this.vehicle,
     required this.isPaid,
     required this.canApprove,
     required this.canPay,
@@ -1091,62 +1330,211 @@ class _CustomerQuoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final upper = quote.status.toUpperCase();
+    final Color statusColor;
+    final String statusLabel;
+    if (isPaid) {
+      statusColor = DriveOSColors.primaryBlue;
+      statusLabel = 'PAID';
+    } else if (upper == 'APPROVED') {
+      statusColor = DriveOSColors.preventiveGreen;
+      statusLabel = 'APPROVED';
+    } else if (upper == 'CANCELED' || upper == 'CANCELLED') {
+      statusColor = DriveOSColors.severityCrimson;
+      statusLabel = 'CANCELED';
+    } else {
+      statusColor = DriveOSColors.severityAmber;
+      statusLabel = upper;
+    }
+
+    final plateBadge = (vehicle != null && vehicle!.plate.isNotEmpty)
+        ? vehicle!.plate
+        : (workOrder?.number ?? 'QUOTE');
+    final headerTitle = (workOrder?.title != null &&
+            workOrder!.title!.trim().isNotEmpty)
+        ? workOrder!.title!.trim()
+        : (vehicle != null
+              ? '${vehicle!.brand} ${vehicle!.model}'.trim()
+              : 'Service Quote');
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: DriveOSColors.borderSlate),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'S/ ${quote.totalAmount.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: DriveOSColors.graphiteText,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: DriveOSColors.primaryBlue.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  plateBadge,
+                  style: const TextStyle(
+                    color: DriveOSColors.primaryBlue,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  headerTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: DriveOSColors.graphiteText,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: (isPaid
-                          ? DriveOSColors.secondaryTeal
-                          : DriveOSColors.primaryBlue)
-                      .withValues(alpha: 0.1),
+                  color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  isPaid ? 'PAID' : quote.status,
+                  statusLabel,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: isPaid
-                        ? DriveOSColors.secondaryTeal
-                        : DriveOSColors.primaryBlue,
+                    color: statusColor,
                   ),
                 ),
               ),
             ],
           ),
           if (quote.items.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: DriveOSColors.warmNeutral,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: quote.items.take(4).map((item) {
+                  final qty = item.quantity == item.quantity.roundToDouble()
+                      ? item.quantity.toInt().toString()
+                      : item.quantity.toStringAsFixed(1);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$qty× ${item.name}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: DriveOSColors.graphiteText,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'S/ ${item.total.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: DriveOSColors.graphiteText.withValues(
+                              alpha: 0.8,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            if (quote.items.length > 4)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '+${quote.items.length - 4} more items',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: DriveOSColors.graphiteText.withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+          ],
+          if (quote.notes != null && quote.notes!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
             Text(
-              '${quote.items.length} ${quote.items.length == 1 ? 'item' : 'items'}',
+              quote.notes!.trim(),
               style: TextStyle(
                 fontSize: 12.5,
-                color: DriveOSColors.graphiteText.withValues(alpha: 0.65),
+                color: DriveOSColors.graphiteText.withValues(alpha: 0.7),
               ),
             ),
           ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (quote.discountPercentage > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: DriveOSColors.secondaryTeal.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '-${quote.discountPercentage.toStringAsFixed(0)}% disc.',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: DriveOSColors.secondaryTeal,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  '${quote.items.length} ${quote.items.length == 1 ? 'item' : 'items'}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: DriveOSColors.graphiteText.withValues(alpha: 0.65),
+                  ),
+                ),
+              const Spacer(),
+              Text(
+                'S/ ${NumberFormat('#,##0.00', 'en_US').format(quote.totalAmount)}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: DriveOSColors.graphiteText,
+                ),
+              ),
+            ],
+          ),
           if (canApprove) ...[
             const SizedBox(height: 12),
             Row(

@@ -1027,6 +1027,7 @@ class _TaskCard extends StatelessWidget {
                             name: viewModel
                                     .resolveProduct(task.products[i].productId)
                                     ?.name ??
+                                task.products[i].productName ??
                                 'Spare part',
                             imageUrl: viewModel
                                 .resolveProduct(task.products[i].productId)

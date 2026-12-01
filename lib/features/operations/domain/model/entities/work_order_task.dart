@@ -6,6 +6,9 @@ class TaskProduct {
   /// The inventory product identifier.
   final String productId;
 
+  /// Optional human-readable product name returned by the backend.
+  final String? productName;
+
   /// The requested or reserved quantity.
   final int quantity;
 
@@ -26,6 +29,7 @@ class TaskProduct {
   const TaskProduct({
     required this.id,
     required this.productId,
+    this.productName,
     required this.quantity,
     required this.unitPrice,
     required this.totalAmount,

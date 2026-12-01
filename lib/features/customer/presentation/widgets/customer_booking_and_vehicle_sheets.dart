@@ -45,12 +45,10 @@ class CustomerUpcomingAppointmentCard extends StatelessWidget {
 
     final branchTitle = branch != null
         ? '${branch!.displayTitle} · ${branch!.branchName}'
-        : (appointment.branchId.isNotEmpty
-              ? appointment.branchId
-              : 'Workshop Branch');
+        : 'Workshop Branch';
     final vehicleLabel = vehicle != null
         ? '${vehicle!.plate} · ${vehicle!.brand} ${vehicle!.model}'
-        : appointment.vehicleId;
+        : 'Registered Vehicle';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -158,28 +156,59 @@ Future<Vehicle?> showCustomerAddVehicleSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => _AddVehicleSheet(vm: vm),
+    builder: (_) => _VehicleFormSheet(vm: vm),
   );
 }
 
-class _AddVehicleSheet extends StatefulWidget {
-  final CustomerHomeViewModel vm;
+/// Opens the modal bottom sheet for editing an existing customer [vehicle].
+Future<Vehicle?> showCustomerEditVehicleSheet(
+  BuildContext context,
+  CustomerHomeViewModel vm,
+  Vehicle vehicle,
+) {
+  return showModalBottomSheet<Vehicle?>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => _VehicleFormSheet(vm: vm, existingVehicle: vehicle),
+  );
+}
 
-  const _AddVehicleSheet({required this.vm});
+class _VehicleFormSheet extends StatefulWidget {
+  final CustomerHomeViewModel vm;
+  final Vehicle? existingVehicle;
+
+  const _VehicleFormSheet({required this.vm, this.existingVehicle});
 
   @override
-  State<_AddVehicleSheet> createState() => _AddVehicleSheetState();
+  State<_VehicleFormSheet> createState() => _VehicleFormSheetState();
 }
 
-class _AddVehicleSheetState extends State<_AddVehicleSheet> {
+class _VehicleFormSheetState extends State<_VehicleFormSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _plateController = TextEditingController();
-  final _brandController = TextEditingController();
-  final _modelController = TextEditingController();
-  final _yearController = TextEditingController(
-    text: DateTime.now().year.toString(),
-  );
-  final _vinController = TextEditingController();
+  late final TextEditingController _plateController;
+  late final TextEditingController _brandController;
+  late final TextEditingController _modelController;
+  late final TextEditingController _yearController;
+  late final TextEditingController _vinController;
+
+  bool get _isEditing => widget.existingVehicle != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final v = widget.existingVehicle;
+    _plateController = TextEditingController(text: v?.plate ?? '');
+    _brandController = TextEditingController(text: v?.brand ?? '');
+    _modelController = TextEditingController(text: v?.model ?? '');
+    _yearController = TextEditingController(
+      text: (v?.year ?? DateTime.now().year).toString(),
+    );
+    _vinController = TextEditingController(text: v?.vin ?? '');
+  }
 
   @override
   void dispose() {
@@ -193,20 +222,35 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final created = await widget.vm.addVehicle(
-      plate: _plateController.text.trim().toUpperCase(),
-      brand: _brandController.text.trim(),
-      model: _modelController.text.trim(),
-      year: int.tryParse(_yearController.text.trim()) ?? DateTime.now().year,
-      vin: _vinController.text.trim().toUpperCase(),
-    );
+    final year = int.tryParse(_yearController.text.trim()) ?? DateTime.now().year;
+    final Vehicle? result;
+    if (_isEditing) {
+      result = await widget.vm.updateVehicle(
+        vehicleId: widget.existingVehicle!.id,
+        brand: _brandController.text.trim(),
+        model: _modelController.text.trim(),
+        year: year,
+        vin: _vinController.text.trim().toUpperCase(),
+      );
+    } else {
+      result = await widget.vm.addVehicle(
+        plate: _plateController.text.trim().toUpperCase(),
+        brand: _brandController.text.trim(),
+        model: _modelController.text.trim(),
+        year: year,
+        vin: _vinController.text.trim().toUpperCase(),
+      );
+    }
     if (!mounted) return;
-    if (created != null) {
-      Navigator.of(context).pop(created);
+    if (result != null) {
+      Navigator.of(context).pop(result);
     } else {
       DriveOSToast.show(
         context,
-        widget.vm.errorMessage ?? 'Unable to register vehicle.',
+        widget.vm.errorMessage ??
+            (_isEditing
+                ? 'Unable to update vehicle.'
+                : 'Unable to register vehicle.'),
         type: DriveOSToastType.error,
       );
     }
@@ -224,9 +268,9 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Register Vehicle',
-                style: TextStyle(
+              Text(
+                _isEditing ? 'Edit Vehicle' : 'Register Vehicle',
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: DriveOSColors.graphiteText,
@@ -235,10 +279,14 @@ class _AddVehicleSheetState extends State<_AddVehicleSheet> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _plateController,
+                enabled: !_isEditing,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'License Plate',
                   hintText: 'ABC-123',
+                  helperText: _isEditing
+                      ? 'License plate cannot be changed'
+                      : null,
                 ),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Required' : null,

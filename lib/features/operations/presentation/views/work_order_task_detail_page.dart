@@ -667,7 +667,7 @@ class _WorkOrderTaskDetailPageState extends State<WorkOrderTaskDetailPage> {
                         product.productId,
                       );
                       final resolvedName =
-                          resolved?.name ?? product.productId;
+                          resolved?.name ?? product.productName ?? 'Spare part';
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(

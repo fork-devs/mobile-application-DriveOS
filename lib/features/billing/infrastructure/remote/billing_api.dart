@@ -32,7 +32,15 @@ class BillingApi {
   /// Lists quotes belonging to the authenticated customer (`/me`).
   Future<List<QuoteDto>> getMyQuotes() async {
     final response = await _apiClient.get(ApiConstants.quotesMe);
-    final list = response as List<dynamic>;
+    final list = response is List<dynamic>
+        ? response
+        : (response is Map<String, dynamic>
+              ? (response['content'] ??
+                        response['data'] ??
+                        response['items'] ??
+                        const <dynamic>[])
+                    as List<dynamic>
+              : const <dynamic>[]);
     return list
         .map((item) => QuoteDto.fromJson(item as Map<String, dynamic>))
         .toList();

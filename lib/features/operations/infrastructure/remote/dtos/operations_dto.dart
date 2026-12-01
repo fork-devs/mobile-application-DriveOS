@@ -329,6 +329,9 @@ class TaskProductDto {
   /// Product identifier.
   final String productId;
 
+  /// Optional human-readable product name.
+  final String? productName;
+
   /// Quantity.
   final int quantity;
 
@@ -348,6 +351,7 @@ class TaskProductDto {
   const TaskProductDto({
     required this.id,
     required this.productId,
+    this.productName,
     required this.quantity,
     required this.unitPrice,
     required this.totalAmount,
@@ -364,6 +368,9 @@ class TaskProductDto {
       return TaskProductDto(
         id: id,
         productId: productId,
+        productName:
+            (json['productName'] ?? json['name'] ?? json['sparePartName'])
+                ?.toString(),
         quantity: (json['quantity'] as num?)?.toInt() ?? 1,
         unitPrice: (json['unitPrice'] as num?)?.toDouble() ?? 0.0,
         totalAmount: (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
@@ -381,6 +388,7 @@ class TaskProductDto {
   TaskProduct toDomain() => TaskProduct(
         id: id,
         productId: productId,
+        productName: productName,
         quantity: quantity,
         unitPrice: unitPrice,
         totalAmount: totalAmount,

@@ -111,6 +111,44 @@ class CustomerHomeViewModel extends ChangeNotifier {
     return vehicleDtcAlerts.values.expand((alerts) => alerts).length;
   }
 
+  /// Fleet health ratio (`0.0` to `1.0`) computed per vehicle and weighted by
+  /// DTC alert severity so a single warning does not drop health to 0%.
+  double get fleetHealthRatio {
+    if (vehicles.isNotEmpty) {
+      var totalScore = 0.0;
+      var anyLoadedAlerts = false;
+      for (final vehicle in vehicles) {
+        final alerts = dtcAlertsForVehicle(vehicle.id);
+        if (alerts.isNotEmpty) anyLoadedAlerts = true;
+        var score = 1.0;
+        for (final alert in alerts) {
+          switch (alert.severity.toUpperCase()) {
+            case 'CRITICAL':
+            case 'HIGH':
+              score -= 0.40;
+            case 'WARNING':
+            case 'MEDIUM':
+              score -= 0.25;
+            default:
+              score -= 0.15;
+          }
+        }
+        totalScore += score.clamp(alerts.isEmpty ? 1.0 : 0.10, 1.0);
+      }
+      if (!anyLoadedAlerts && totalDtcAlertsCount > 0) {
+        final penalty = (totalDtcAlertsCount * 0.25) / vehicles.length;
+        return (1.0 - penalty).clamp(0.15, 1.0);
+      }
+      return (totalScore / vehicles.length).clamp(0.0, 1.0);
+    }
+
+    final count = summary?.activeVehiclesCount ?? 0;
+    if (count <= 0) return 1.0;
+    if (totalDtcAlertsCount <= 0) return 1.0;
+    final penalty = (totalDtcAlertsCount * 0.25) / count;
+    return (1.0 - penalty).clamp(0.15, 1.0);
+  }
+
   /// Whether the work order associated with [quote] has already been paid.
   bool isQuotePaid(Quote quote) {
     final matchingOrder =
@@ -125,7 +163,8 @@ class CustomerHomeViewModel extends ChangeNotifier {
     final matchingOrder =
         workOrders.where((o) => o.orderId == quote.workOrderId).firstOrNull;
     if (matchingOrder == null) return true;
-    return matchingOrder.status.toUpperCase() == 'COMPLETED';
+    final orderStatus = matchingOrder.status.toUpperCase();
+    return orderStatus == 'READY' || orderStatus == 'COMPLETED';
   }
 
   /// Loads summary, branches, work orders, quotes, vehicles, DTC alerts, and
@@ -406,6 +445,44 @@ class CustomerHomeViewModel extends ChangeNotifier {
       uploadingVehicleId = null;
       notifyListeners();
       return false;
+    }
+  }
+
+  /// Updates [vehicleId] metadata (`brand`, `model`, `year`, `vin`) via
+  /// `PUT /api/v1/vehicles/{id}`.
+  Future<Vehicle?> updateVehicle({
+    required String vehicleId,
+    required String brand,
+    required String model,
+    required int year,
+    required String vin,
+  }) async {
+    if (_manageVehicle == null) {
+      errorMessage = 'Vehicle editing is unavailable in this session.';
+      notifyListeners();
+      return null;
+    }
+    isRegisteringVehicle = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final updated = await _manageVehicle.update(
+        vehicleId: vehicleId,
+        brand: brand,
+        model: model,
+        year: year,
+        vin: vin,
+      );
+      vehicles = vehicles.map((v) => v.id == vehicleId ? updated : v).toList();
+      isRegisteringVehicle = false;
+      notifyListeners();
+      return updated;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      isRegisteringVehicle = false;
+      notifyListeners();
+      return null;
     }
   }
 

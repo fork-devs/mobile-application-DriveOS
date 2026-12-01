@@ -207,6 +207,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Toyota Corolla (2022)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('vehicle_card_veh-1')));
+    await tester.pumpAndSettle();
+
     expect(find.byKey(const Key('btn_upload_vehicle_photo_veh-1')), findsOneWidget);
+    expect(find.byKey(const Key('btn_edit_vehicle_veh-1')), findsOneWidget);
   });
 }
