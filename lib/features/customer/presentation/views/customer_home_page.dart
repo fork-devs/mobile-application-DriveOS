@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
@@ -18,11 +17,11 @@ import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
 import 'package:mobile_application_driveos/features/billing/domain/billing_domain.dart';
 import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/controllers/customer_home_view_model.dart';
+import 'package:mobile_application_driveos/features/customer/presentation/views/customer_vehicle_detail_page.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/widgets/customer_analytics_charts.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/widgets/customer_booking_and_vehicle_sheets.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
-import 'package:mobile_application_driveos/features/iot/presentation/views/live_sensors_monitor_page.dart';
 import 'package:mobile_application_driveos/features/operations/domain/operations_domain.dart';
 import 'package:mobile_application_driveos/features/operations/presentation/views/work_order_detail_page.dart';
 
@@ -55,32 +54,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     _viewModel?.load();
   }
 
-  Future<void> _pickAndUploadVehiclePhoto(Vehicle vehicle) async {
-    final vm = _viewModel;
-    if (vm == null) return;
-    final loc = AppLocalizations.of(context);
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-      maxWidth: 1600,
-    );
-    if (picked == null || !mounted) return;
-
-    final ok = await vm.uploadVehiclePhoto(
-      vehicleId: vehicle.id,
-      filePath: picked.path,
-    );
-    if (!mounted) return;
-    DriveOSToast.show(
-      context,
-      ok
-          ? loc.translate('vehicle_photo_updated')
-          : (vm.errorMessage ?? loc.translate('unable_update_vehicle_photo')),
-      type: ok ? DriveOSToastType.success : DriveOSToastType.error,
-    );
-  }
-
   void _openWorkOrder(WorkOrder order) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -90,13 +63,11 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     );
   }
 
-  void _openVehicleObd2(Vehicle vehicle) {
+  void _openVehicleDetail(CustomerHomeViewModel vm, Vehicle vehicle) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => LiveSensorsMonitorPage(
-          vehicleId: vehicle.id,
-          vehicleLabel: '${vehicle.plate} · ${vehicle.brand} ${vehicle.model}',
-        ),
+        builder: (_) =>
+            CustomerVehicleDetailPage(vehicleId: vehicle.id, viewModel: vm),
       ),
     );
   }
@@ -107,20 +78,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       DriveOSToast.show(
         context,
         'Vehicle ${created.plate} registered successfully.',
-        type: DriveOSToastType.success,
-      );
-    }
-  }
-
-  Future<void> _openEditVehicle(
-    CustomerHomeViewModel vm,
-    Vehicle vehicle,
-  ) async {
-    final updated = await showCustomerEditVehicleSheet(context, vm, vehicle);
-    if (updated != null && mounted) {
-      DriveOSToast.show(
-        context,
-        'Vehicle ${updated.plate} updated successfully.',
         type: DriveOSToastType.success,
       );
     }
@@ -277,13 +234,11 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                         ),
                         _VehiclesTab(
                           vm: vm,
-                          onUploadPhoto: _pickAndUploadVehiclePhoto,
-                          onOpenObd2: _openVehicleObd2,
+                          onOpenDetail: vm != null
+                              ? (v) => _openVehicleDetail(vm, v)
+                              : null,
                           onAddVehicle: vm != null
                               ? () => _openAddVehicle(vm)
-                              : null,
-                          onEditVehicle: vm != null
-                              ? (v) => _openEditVehicle(vm, v)
                               : null,
                         ),
                         _AppointmentsTab(
@@ -679,17 +634,13 @@ class _WelcomeHeroCard extends StatelessWidget {
 class _VehiclesTab extends StatelessWidget {
   const _VehiclesTab({
     required this.vm,
-    required this.onUploadPhoto,
-    required this.onOpenObd2,
+    required this.onOpenDetail,
     required this.onAddVehicle,
-    this.onEditVehicle,
   });
 
   final CustomerHomeViewModel? vm;
-  final ValueChanged<Vehicle> onUploadPhoto;
-  final ValueChanged<Vehicle> onOpenObd2;
+  final ValueChanged<Vehicle>? onOpenDetail;
   final VoidCallback? onAddVehicle;
-  final ValueChanged<Vehicle>? onEditVehicle;
 
   @override
   Widget build(BuildContext context) {
@@ -723,147 +674,127 @@ class _VehiclesTab extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final v = vehicles[index];
-        final isUploading = vm?.uploadingVehicleId == v.id;
         final hasImage = v.imageUrl != null && v.imageUrl!.isNotEmpty;
         final alerts = vm?.dtcAlertsForVehicle(v.id) ?? const <DtcAlert>[];
 
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: DriveOSColors.borderSlate),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: hasImage
-                          ? Image.network(
-                              v.imageUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  const DriveOSNavyBannerFallback(
-                                    watermarkIcon: Icons.directions_car_rounded,
-                                  ),
-                            )
-                          : const DriveOSNavyBannerFallback(
-                              watermarkIcon: Icons.directions_car_rounded,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${v.brand} ${v.model} (${v.year})',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: DriveOSColors.graphiteText,
-                          ),
-                        ),
-                        Text(
-                          v.plate,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: DriveOSColors.graphiteText.withValues(
-                              alpha: 0.65,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (onEditVehicle != null)
-                    IconButton(
-                      key: Key('btn_edit_vehicle_${v.id}'),
-                      tooltip: 'Edit Vehicle',
-                      onPressed: () => onEditVehicle!(v),
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        color: DriveOSColors.primaryBlue,
-                      ),
-                    ),
-                  IconButton(
-                    key: Key('btn_upload_vehicle_photo_${v.id}'),
-                    tooltip: loc.translate('upload_vehicle_photo'),
-                    onPressed: isUploading ? null : () => onUploadPhoto(v),
-                    icon: isUploading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+        return DriveOSTactileCard(
+          key: Key('vehicle_card_${v.id}'),
+          onTap: onOpenDetail != null ? () => onOpenDetail!(v) : null,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: DriveOSColors.borderSlate),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: hasImage
+                        ? Image.network(
+                            v.imageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const DriveOSNavyBannerFallback(
+                                  watermarkIcon: Icons.directions_car_rounded,
+                                ),
                           )
-                        : const Icon(
-                            Icons.add_a_photo_outlined,
-                            color: DriveOSColors.primaryBlue,
+                        : const DriveOSNavyBannerFallback(
+                            watermarkIcon: Icons.directions_car_rounded,
                           ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (alerts.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: DriveOSColors.severityCrimson.withValues(
-                          alpha: 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${alerts.length} DTC ${alerts.length == 1 ? 'Alert' : 'Alerts'}',
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${v.brand} ${v.model} (${v.year})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: DriveOSColors.severityCrimson,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: DriveOSColors.graphiteText,
                         ),
                       ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: DriveOSColors.warmNeutral,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: DriveOSColors.borderSlate,
+                              ),
+                            ),
+                            child: Text(
+                              v.plate,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                fontFamily: 'monospace',
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  (alerts.isNotEmpty
+                                          ? DriveOSColors.severityCrimson
+                                          : DriveOSColors.secondaryTeal)
+                                      .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              alerts.isNotEmpty
+                                  ? '${alerts.length} DTC'
+                                  : 'OBD-II OK',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: alerts.isNotEmpty
+                                    ? DriveOSColors.severityCrimson
+                                    : DriveOSColors.secondaryTeal,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      decoration: BoxDecoration(
-                        color: DriveOSColors.secondaryTeal.withValues(
-                          alpha: 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: const Text(
-                        'OBD-II OK',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: DriveOSColors.secondaryTeal,
-                        ),
-                      ),
-                    ),
-                  const Spacer(),
-                  OutlinedButton.icon(
-                    onPressed: () => onOpenObd2(v),
-                    icon: const Icon(Icons.sensors_rounded, size: 16),
-                    label: const Text('Latest Snapshot'),
+                    ],
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Color(0xFF94A3B8),
+                ),
+              ],
+            ),
           ),
         );
       },
