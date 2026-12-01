@@ -120,7 +120,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Copy the official Mercado Pago checkout link to complete your payment in a browser.',
+              'Tap "Open in Browser" to complete your payment, or press and hold it to copy the link.',
               style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
             ),
             const SizedBox(height: 12),
@@ -137,21 +137,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
             child: const Text('Close'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: session.checkoutUrl));
-              if (!dialogCtx.mounted) return;
-              Navigator.of(dialogCtx).pop();
-              if (!mounted) return;
-              DriveOSToast.show(
-                context,
-                'Mercado Pago link copied to clipboard.',
-                type: DriveOSToastType.success,
-              );
-            },
-            icon: const Icon(Icons.copy_rounded, size: 16),
-            label: const Text('Copy Link'),
           ),
           FilledButton.icon(
             onPressed: () async {
@@ -174,10 +159,21 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
               } else if (mounted) {
                 DriveOSToast.show(
                   context,
-                  'Could not open browser. Use Copy Link instead.',
+                  'Could not open browser. Hold button to copy link.',
                   type: DriveOSToastType.error,
                 );
               }
+            },
+            onLongPress: () async {
+              await Clipboard.setData(ClipboardData(text: session.checkoutUrl));
+              if (!dialogCtx.mounted) return;
+              Navigator.of(dialogCtx).pop();
+              if (!mounted) return;
+              DriveOSToast.show(
+                context,
+                'Mercado Pago link copied to clipboard.',
+                type: DriveOSToastType.success,
+              );
             },
             icon: const Icon(Icons.open_in_browser_rounded, size: 16),
             label: const Text('Open in Browser'),
