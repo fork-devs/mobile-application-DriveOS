@@ -54,26 +54,33 @@ class EmployeeDashboardViewModel extends ChangeNotifier {
       final needsBranch = !_sessionStorage.hasActiveBranch ||
           currentName.isEmpty ||
           currentName == 'Assigned Branch';
-      if (needsBranch && summary != null && summary!.branchIds.isNotEmpty) {
+      if (needsBranch) {
         final branchId = _sessionStorage.hasActiveBranch
-            ? (_sessionStorage.activeBranchId ?? summary!.branchIds.first)
-            : summary!.branchIds.first;
-        final resolvedName = await resolveBranchDisplayName(branchId);
-        final branchName = (resolvedName != null && resolvedName.isNotEmpty)
-            ? resolvedName
-            : (currentName.isNotEmpty ? currentName : 'Assigned Branch');
-        final wasUnset = !_sessionStorage.hasActiveBranch;
-        await _sessionStorage.saveActiveBranch(
-          branchId: branchId,
-          branchName: branchName,
-        );
-        if (wasUnset) {
-          _eventBus?.emit(
-            ActiveBranchChangedEvent(
-              branchId: branchId,
-              branchName: branchName,
-            ),
+            ? (_sessionStorage.activeBranchId ?? '')
+            : (summary != null && summary!.branchIds.isNotEmpty
+                ? summary!.branchIds.first
+                : (await resolveEmployeeBranchId(
+                        employeeId: summary?.employeeId,
+                      ) ??
+                    ''));
+        if (branchId.isNotEmpty) {
+          final resolvedName = await resolveBranchDisplayName(branchId);
+          final branchName = (resolvedName != null && resolvedName.isNotEmpty)
+              ? resolvedName
+              : (currentName.isNotEmpty ? currentName : 'Assigned Branch');
+          final wasUnset = !_sessionStorage.hasActiveBranch;
+          await _sessionStorage.saveActiveBranch(
+            branchId: branchId,
+            branchName: branchName,
           );
+          if (wasUnset) {
+            _eventBus?.emit(
+              ActiveBranchChangedEvent(
+                branchId: branchId,
+                branchName: branchName,
+              ),
+            );
+          }
         }
       }
       isLoading = false;
