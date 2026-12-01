@@ -7,7 +7,6 @@ import 'package:mobile_application_driveos/core/widgets/driveos_time_picker_shee
 import 'package:mobile_application_driveos/core/widgets/driveos_toast.dart';
 import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
 import 'package:mobile_application_driveos/features/customer/presentation/controllers/customer_home_view_model.dart';
-import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 
 /// Full-screen appointment booking flow for customers.
 ///
@@ -30,7 +29,7 @@ class CustomerScheduleAppointmentPage extends StatefulWidget {
 class _CustomerScheduleAppointmentPageState
     extends State<CustomerScheduleAppointmentPage> {
   String? _selectedBranchId;
-  Vehicle? _selectedVehicle;
+  String? _selectedVehicleId;
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 9, minute: 0);
   EffectiveAvailability? _availability;
@@ -45,7 +44,7 @@ class _CustomerScheduleAppointmentPageState
       _selectedBranchId = branches.first.branchId;
     }
     if (widget.viewModel.vehicles.isNotEmpty) {
-      _selectedVehicle = widget.viewModel.vehicles.first;
+      _selectedVehicleId = widget.viewModel.vehicles.first.id;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshAvailability();
@@ -118,10 +117,11 @@ class _CustomerScheduleAppointmentPageState
 
   Future<void> _submit() async {
     final branchId = _selectedBranchId;
-    final vehicle = _selectedVehicle;
+    final vehicleId = _selectedVehicleId;
     if (branchId == null ||
         branchId.isEmpty ||
-        vehicle == null ||
+        vehicleId == null ||
+        vehicleId.isEmpty ||
         _isClosed ||
         _isOutsideHours) {
       return;
@@ -137,7 +137,7 @@ class _CustomerScheduleAppointmentPageState
     );
     final ok = await widget.viewModel.bookAppointment(
       branchId: branchId,
-      vehicleId: vehicle.id,
+      vehicleId: vehicleId,
       scheduledStart: start,
       scheduledEnd: start.add(const Duration(hours: 1)),
       notes: _notesController.text,
@@ -168,18 +168,22 @@ class _CustomerScheduleAppointmentPageState
       builder: (context, _) {
         final branches = widget.viewModel.branches;
         final vehicles = widget.viewModel.vehicles;
-        if (_selectedBranchId == null && branches.isNotEmpty) {
+        if ((_selectedBranchId == null ||
+                !branches.any((b) => b.branchId == _selectedBranchId)) &&
+            branches.isNotEmpty) {
           _selectedBranchId = branches.first.branchId;
         }
-        if (_selectedVehicle == null && vehicles.isNotEmpty) {
-          _selectedVehicle = vehicles.first;
+        if ((_selectedVehicleId == null ||
+                !vehicles.any((v) => v.id == _selectedVehicleId)) &&
+            vehicles.isNotEmpty) {
+          _selectedVehicleId = vehicles.first.id;
         }
 
         final canSubmit =
             branches.isNotEmpty &&
             vehicles.isNotEmpty &&
             _selectedBranchId != null &&
-            _selectedVehicle != null &&
+            _selectedVehicleId != null &&
             !_isClosed &&
             !_isOutsideHours &&
             !widget.viewModel.isSchedulingAppointment;
@@ -256,17 +260,17 @@ class _CustomerScheduleAppointmentPageState
                 _SectionCard(
                   icon: Icons.directions_car_outlined,
                   title: loc.translate('customer_vehicles_tab'),
-                  child: DropdownButtonFormField<Vehicle>(
+                  child: DropdownButtonFormField<String>(
                     key: const Key('dropdown_booking_vehicle'),
-                    initialValue: _selectedVehicle,
+                    initialValue: _selectedVehicleId,
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Select vehicle',
                     ),
                     items: vehicles
                         .map(
-                          (v) => DropdownMenuItem(
-                            value: v,
+                          (v) => DropdownMenuItem<String>(
+                            value: v.id,
                             child: Text(
                               '${v.brand} ${v.model} (${v.plate})',
                               overflow: TextOverflow.ellipsis,
@@ -276,7 +280,7 @@ class _CustomerScheduleAppointmentPageState
                         .toList(),
                     onChanged: (value) {
                       if (value != null) {
-                        setState(() => _selectedVehicle = value);
+                        setState(() => _selectedVehicleId = value);
                       }
                     },
                   ),
