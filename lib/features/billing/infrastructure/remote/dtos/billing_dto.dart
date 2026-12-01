@@ -112,11 +112,10 @@ class QuoteDto {
 
   /// Deserializes [json] using Dart 3 map pattern matching.
   factory QuoteDto.fromJson(Map<String, dynamic> json) {
-    if (json case {
-      'id': final String id,
-      'workOrderId': final String workOrderId,
-      'branchId': final String branchId,
-    }) {
+    final id = json['id']?.toString() ?? '';
+    final workOrderId = json['workOrderId']?.toString() ?? '';
+    if (id.isNotEmpty && workOrderId.isNotEmpty) {
+      final branchId = json['branchId']?.toString() ?? '';
       final rawItems = json['items'];
       final items = rawItems is List
           ? rawItems

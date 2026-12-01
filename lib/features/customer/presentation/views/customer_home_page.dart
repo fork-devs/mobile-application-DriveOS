@@ -511,22 +511,34 @@ class _SummaryTab extends StatelessWidget {
                       vm!.canPayQuote(q),
                 )
                 .map(
-                  (q) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _CustomerQuoteCard(
-                      quote: q,
-                      isPaid: vm!.isQuotePaid(q),
-                      canApprove:
-                          q.status.toUpperCase() == 'PENDING' ||
-                          q.status.toUpperCase() == 'DRAFT',
-                      canPay: vm!.canPayQuote(q),
-                      isBusy: vm!.busyQuoteId == q.id,
-                      isPaying: vm!.payingQuoteId == q.id,
-                      onApprove: () => onApproveQuote(q),
-                      onReject: () => onRejectQuote(q),
-                      onPay: () => onPayQuote(q),
-                    ),
-                  ),
+                  (q) {
+                    final order = vm!.workOrders
+                        .where((o) => o.orderId == q.workOrderId)
+                        .firstOrNull;
+                    final vehicle = order == null
+                        ? null
+                        : vm!.vehicles
+                              .where((v) => v.id == order.vehicleId)
+                              .firstOrNull;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _CustomerQuoteCard(
+                        quote: q,
+                        workOrder: order,
+                        vehicle: vehicle,
+                        isPaid: vm!.isQuotePaid(q),
+                        canApprove:
+                            q.status.toUpperCase() == 'PENDING' ||
+                            q.status.toUpperCase() == 'DRAFT',
+                        canPay: vm!.canPayQuote(q),
+                        isBusy: vm!.busyQuoteId == q.id,
+                        isPaying: vm!.payingQuoteId == q.id,
+                        onApprove: () => onApproveQuote(q),
+                        onReject: () => onRejectQuote(q),
+                        onPay: () => onPayQuote(q),
+                      ),
+                    );
+                  },
                 ),
           ],
         ],
@@ -1214,8 +1226,16 @@ class _QuotesTab extends StatelessWidget {
       itemBuilder: (context, index) {
         final q = quotes[index];
         final upperStatus = q.status.toUpperCase();
+        final order = vm?.workOrders
+            .where((o) => o.orderId == q.workOrderId)
+            .firstOrNull;
+        final vehicle = order == null
+            ? null
+            : vm?.vehicles.where((v) => v.id == order.vehicleId).firstOrNull;
         return _CustomerQuoteCard(
           quote: q,
+          workOrder: order,
+          vehicle: vehicle,
           isPaid: vm?.isQuotePaid(q) ?? false,
           canApprove: upperStatus == 'PENDING' || upperStatus == 'DRAFT',
           canPay: vm?.canPayQuote(q) ?? false,
@@ -1232,6 +1252,8 @@ class _QuotesTab extends StatelessWidget {
 
 class _CustomerQuoteCard extends StatelessWidget {
   final Quote quote;
+  final WorkOrder? workOrder;
+  final Vehicle? vehicle;
   final bool isPaid;
   final bool canApprove;
   final bool canPay;
@@ -1243,6 +1265,8 @@ class _CustomerQuoteCard extends StatelessWidget {
 
   const _CustomerQuoteCard({
     required this.quote,
+    this.workOrder,
+    this.vehicle,
     required this.isPaid,
     required this.canApprove,
     required this.canPay,
@@ -1256,62 +1280,211 @@ class _CustomerQuoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final upper = quote.status.toUpperCase();
+    final Color statusColor;
+    final String statusLabel;
+    if (isPaid) {
+      statusColor = DriveOSColors.primaryBlue;
+      statusLabel = 'PAID';
+    } else if (upper == 'APPROVED') {
+      statusColor = DriveOSColors.preventiveGreen;
+      statusLabel = 'APPROVED';
+    } else if (upper == 'CANCELED' || upper == 'CANCELLED') {
+      statusColor = DriveOSColors.severityCrimson;
+      statusLabel = 'CANCELED';
+    } else {
+      statusColor = DriveOSColors.severityAmber;
+      statusLabel = upper;
+    }
+
+    final plateBadge = (vehicle != null && vehicle!.plate.isNotEmpty)
+        ? vehicle!.plate
+        : (workOrder?.number ?? 'QUOTE');
+    final headerTitle = (workOrder?.title != null &&
+            workOrder!.title!.trim().isNotEmpty)
+        ? workOrder!.title!.trim()
+        : (vehicle != null
+              ? '${vehicle!.brand} ${vehicle!.model}'.trim()
+              : 'Service Quote');
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: DriveOSColors.borderSlate),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'S/ ${quote.totalAmount.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: DriveOSColors.graphiteText,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: DriveOSColors.primaryBlue.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  plateBadge,
+                  style: const TextStyle(
+                    color: DriveOSColors.primaryBlue,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  headerTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: DriveOSColors.graphiteText,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: (isPaid
-                          ? DriveOSColors.secondaryTeal
-                          : DriveOSColors.primaryBlue)
-                      .withValues(alpha: 0.1),
+                  color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  isPaid ? 'PAID' : quote.status,
+                  statusLabel,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: isPaid
-                        ? DriveOSColors.secondaryTeal
-                        : DriveOSColors.primaryBlue,
+                    color: statusColor,
                   ),
                 ),
               ),
             ],
           ),
           if (quote.items.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: DriveOSColors.warmNeutral,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: quote.items.take(4).map((item) {
+                  final qty = item.quantity == item.quantity.roundToDouble()
+                      ? item.quantity.toInt().toString()
+                      : item.quantity.toStringAsFixed(1);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$qty× ${item.name}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: DriveOSColors.graphiteText,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'S/ ${item.total.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: DriveOSColors.graphiteText.withValues(
+                              alpha: 0.8,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            if (quote.items.length > 4)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '+${quote.items.length - 4} more items',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: DriveOSColors.graphiteText.withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+          ],
+          if (quote.notes != null && quote.notes!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
             Text(
-              '${quote.items.length} ${quote.items.length == 1 ? 'item' : 'items'}',
+              quote.notes!.trim(),
               style: TextStyle(
                 fontSize: 12.5,
-                color: DriveOSColors.graphiteText.withValues(alpha: 0.65),
+                color: DriveOSColors.graphiteText.withValues(alpha: 0.7),
               ),
             ),
           ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (quote.discountPercentage > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: DriveOSColors.secondaryTeal.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '-${quote.discountPercentage.toStringAsFixed(0)}% disc.',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: DriveOSColors.secondaryTeal,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  '${quote.items.length} ${quote.items.length == 1 ? 'item' : 'items'}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: DriveOSColors.graphiteText.withValues(alpha: 0.65),
+                  ),
+                ),
+              const Spacer(),
+              Text(
+                'S/ ${NumberFormat('#,##0.00', 'en_US').format(quote.totalAmount)}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: DriveOSColors.graphiteText,
+                ),
+              ),
+            ],
+          ),
           if (canApprove) ...[
             const SizedBox(height: 12),
             Row(
