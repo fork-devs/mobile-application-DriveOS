@@ -409,6 +409,44 @@ class CustomerHomeViewModel extends ChangeNotifier {
     }
   }
 
+  /// Updates [vehicleId] metadata (`brand`, `model`, `year`, `vin`) via
+  /// `PUT /api/v1/vehicles/{id}`.
+  Future<Vehicle?> updateVehicle({
+    required String vehicleId,
+    required String brand,
+    required String model,
+    required int year,
+    required String vin,
+  }) async {
+    if (_manageVehicle == null) {
+      errorMessage = 'Vehicle editing is unavailable in this session.';
+      notifyListeners();
+      return null;
+    }
+    isRegisteringVehicle = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final updated = await _manageVehicle.update(
+        vehicleId: vehicleId,
+        brand: brand,
+        model: model,
+        year: year,
+        vin: vin,
+      );
+      vehicles = vehicles.map((v) => v.id == vehicleId ? updated : v).toList();
+      isRegisteringVehicle = false;
+      notifyListeners();
+      return updated;
+    } catch (error) {
+      errorMessage = error.toString().replaceFirst('Exception: ', '');
+      isRegisteringVehicle = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
   /// Checks branch availability for [date] (`YYYY-MM-DD`).
   Future<EffectiveAvailability?> checkAvailability({
     required String branchId,

@@ -111,6 +111,20 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     }
   }
 
+  Future<void> _openEditVehicle(
+    CustomerHomeViewModel vm,
+    Vehicle vehicle,
+  ) async {
+    final updated = await showCustomerEditVehicleSheet(context, vm, vehicle);
+    if (updated != null && mounted) {
+      DriveOSToast.show(
+        context,
+        'Vehicle ${updated.plate} updated successfully.',
+        type: DriveOSToastType.success,
+      );
+    }
+  }
+
   Future<void> _handlePayQuote(CustomerHomeViewModel vm, Quote quote) async {
     final session = await vm.createMercadoPagoSession(quote);
     if (!mounted) return;
@@ -204,7 +218,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         Widget? fab;
         if (vm != null && _selectedTab == 1) {
           fab = Padding(
-            padding: const EdgeInsets.only(bottom: 72),
+            padding: const EdgeInsets.only(bottom: 4),
             child: DriveOSPrimaryPillButton(
               key: const Key('fab_customer_add_vehicle'),
               label: 'Add Vehicle',
@@ -214,7 +228,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           );
         } else if (vm != null && _selectedTab == 2 && hasVehicles) {
           fab = Padding(
-            padding: const EdgeInsets.only(bottom: 72),
+            padding: const EdgeInsets.only(bottom: 4),
             child: DriveOSPrimaryPillButton(
               key: const Key('fab_customer_book'),
               label: loc.translate('book_appointment'),
@@ -266,6 +280,9 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                           onOpenObd2: _openVehicleObd2,
                           onAddVehicle: vm != null
                               ? () => _openAddVehicle(vm)
+                              : null,
+                          onEditVehicle: vm != null
+                              ? (v) => _openEditVehicle(vm, v)
                               : null,
                         ),
                         _AppointmentsTab(
@@ -657,12 +674,14 @@ class _VehiclesTab extends StatelessWidget {
     required this.onUploadPhoto,
     required this.onOpenObd2,
     required this.onAddVehicle,
+    this.onEditVehicle,
   });
 
   final CustomerHomeViewModel? vm;
   final ValueChanged<Vehicle> onUploadPhoto;
   final ValueChanged<Vehicle> onOpenObd2;
   final VoidCallback? onAddVehicle;
+  final ValueChanged<Vehicle>? onEditVehicle;
 
   @override
   Widget build(BuildContext context) {
@@ -756,6 +775,16 @@ class _VehiclesTab extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onEditVehicle != null)
+                    IconButton(
+                      key: Key('btn_edit_vehicle_${v.id}'),
+                      tooltip: 'Edit Vehicle',
+                      onPressed: () => onEditVehicle!(v),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: DriveOSColors.primaryBlue,
+                      ),
+                    ),
                   IconButton(
                     key: Key('btn_upload_vehicle_photo_${v.id}'),
                     tooltip: loc.translate('upload_vehicle_photo'),
@@ -822,7 +851,7 @@ class _VehiclesTab extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: () => onOpenObd2(v),
                     icon: const Icon(Icons.sensors_rounded, size: 16),
-                    label: const Text('Live Sensors'),
+                    label: const Text('Latest Snapshot'),
                   ),
                 ],
               ),
