@@ -134,20 +134,30 @@ class CustomerHomeViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final ordersFuture = _manageWorkOrders.listMine();
+      final ordersFuture = _manageWorkOrders.listMine().catchError((Object e) {
+        debugPrint('[CustomerHome] listMine orders error: $e');
+        return <WorkOrder>[];
+      });
       final quotesFuture = _manageQuotes != null
-          ? _manageQuotes.listMine().catchError((_) => <Quote>[])
+          ? _manageQuotes.listMine().catchError((Object e) {
+              debugPrint('[CustomerHome] listMine quotes error: $e');
+              return <Quote>[];
+            })
           : Future.value(<Quote>[]);
       final summaryFuture = _getAnalytics != null
           ? _getAnalytics
                 .customerSummary()
                 .then<CustomerAnalyticsSummary?>((s) => s)
-                .catchError((_) => null)
+                .catchError((Object e) {
+                  debugPrint('[CustomerHome] customerSummary error: $e');
+                  return null;
+                })
           : Future.value(null);
       final branchesFuture = _getBranchCatalog != null
-          ? _getBranchCatalog().catchError(
-              (_) => <CustomerBranchCatalogItem>[],
-            )
+          ? _getBranchCatalog().catchError((Object e) {
+              debugPrint('[CustomerHome] branches catalog error: $e');
+              return <CustomerBranchCatalogItem>[];
+            })
           : Future.value(<CustomerBranchCatalogItem>[]);
 
       final results = await Future.wait([
@@ -166,12 +176,16 @@ class CustomerHomeViewModel extends ChangeNotifier {
       if (_getVehicles != null) {
         try {
           vehicles = await _getVehicles.mine();
-        } catch (_) {
-          if (customerId.isNotEmpty) {
-            vehicles = await _getVehicles
-                .byCustomer(customerId)
-                .catchError((_) => <Vehicle>[]);
-          }
+        } catch (e) {
+          debugPrint('[CustomerHome] vehicles/me error: $e');
+        }
+        if (vehicles.isEmpty && customerId.isNotEmpty) {
+          vehicles = await _getVehicles
+              .byCustomer(customerId)
+              .catchError((Object e) {
+                debugPrint('[CustomerHome] vehicles/customer error: $e');
+                return <Vehicle>[];
+              });
         }
       }
 
@@ -194,7 +208,31 @@ class CustomerHomeViewModel extends ChangeNotifier {
       if (_getAppointments != null && customerId.isNotEmpty) {
         appointments = await _getAppointments(
           customerId: customerId,
-        ).catchError((_) => <Appointment>[]);
+        ).catchError((Object e) {
+          debugPrint('[CustomerHome] appointments error: $e');
+          return <Appointment>[];
+        });
+      }
+      if (appointments.isEmpty &&
+          (summary?.upcomingAppointments.isNotEmpty ?? false)) {
+        appointments = summary!.upcomingAppointments.map((raw) {
+          final start =
+              DateTime.tryParse(raw['scheduledStart']?.toString() ?? '') ??
+              DateTime.now();
+          final end =
+              DateTime.tryParse(raw['scheduledEnd']?.toString() ?? '') ??
+              start.add(const Duration(hours: 1));
+          return Appointment(
+            id: raw['id']?.toString() ?? '',
+            branchId: raw['branchId']?.toString() ?? '',
+            customerId: raw['customerId']?.toString() ?? customerId,
+            vehicleId: raw['vehicleId']?.toString() ?? '',
+            scheduledStart: start,
+            scheduledEnd: end,
+            status: raw['status']?.toString() ?? 'SCHEDULED',
+            notes: raw['notes']?.toString(),
+          );
+        }).toList();
       }
 
       isLoading = false;

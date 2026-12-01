@@ -124,10 +124,19 @@ class CustomerVehicleApi {
         .toList();
   }
 
+  List<dynamic> _extractList(dynamic response) {
+    if (response is List<dynamic>) return response;
+    if (response is Map<String, dynamic>) {
+      final inner = response['content'] ?? response['data'] ?? response['items'];
+      if (inner is List<dynamic>) return inner;
+    }
+    return const <dynamic>[];
+  }
+
   /// Lists vehicles owned by the authenticated customer (`/vehicles/me`).
   Future<List<VehicleDto>> getMyVehicles() async {
     final response = await _apiClient.get(ApiConstants.vehiclesMe);
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map((item) => VehicleDto.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -138,7 +147,7 @@ class CustomerVehicleApi {
     final response = await _apiClient.get(
       ApiConstants.vehiclesByCustomer(customerId),
     );
-    final list = response as List<dynamic>;
+    final list = _extractList(response);
     return list
         .map((item) => VehicleDto.fromJson(item as Map<String, dynamic>))
         .toList();

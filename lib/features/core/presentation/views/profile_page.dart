@@ -149,6 +149,7 @@ class _ProfilePageState extends State<ProfilePage> {
         final scope = RoleRouter.resolveScopeOrNull(vm.roles);
         final isAdmin = scope == MobileRoleScope.workshopAdmin;
         final isStaff = scope == MobileRoleScope.technician;
+        final isCustomer = scope == MobileRoleScope.customer;
 
         return Scaffold(
           backgroundColor: DriveOSColors.warmNeutral,
@@ -344,6 +345,35 @@ class _ProfilePageState extends State<ProfilePage> {
                                         : '—',
                                   ),
                                 ],
+                              ),
+                              const SizedBox(height: 14),
+                            ],
+
+                            if (isCustomer) ...[
+                              _ProfileSectionCard(
+                                icon: Icons.storefront_outlined,
+                                title: 'Available Workshops',
+                                children: vm.customerBranches.isEmpty
+                                    ? const [
+                                        _InfoRow(
+                                          label: 'Workshops',
+                                          value: 'No active branches available',
+                                        ),
+                                      ]
+                                    : vm.customerBranches
+                                          .take(4)
+                                          .map(
+                                            (b) => Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 8,
+                                              ),
+                                              child: _InfoRow(
+                                                label: b.displayTitle,
+                                                value: b.branchName,
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
                               ),
                               const SizedBox(height: 14),
                             ],

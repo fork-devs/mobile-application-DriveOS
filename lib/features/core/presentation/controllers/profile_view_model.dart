@@ -9,12 +9,14 @@ import 'package:mobile_application_driveos/features/core/domain/core_domain.dart
 class ProfileViewModel extends ChangeNotifier {
   final GetMyProfileContext _getMyProfileContext;
   final UploadMyProfileImage? _uploadMyProfileImage;
+  final GetBranchCatalog? _getBranchCatalog;
   final SessionStorage _sessionStorage;
 
   /// Creates a [ProfileViewModel].
   ProfileViewModel({
     required this._getMyProfileContext,
     this._uploadMyProfileImage,
+    this._getBranchCatalog,
     required this._sessionStorage,
   });
 
@@ -29,6 +31,9 @@ class ProfileViewModel extends ChangeNotifier {
 
   /// Loaded unified profile context.
   UserProfileContext? profileContext;
+
+  /// Public workshop branches visible to customer accounts.
+  List<CustomerBranchCatalogItem> customerBranches = const [];
 
   /// Active branch identifier from [SessionStorage].
   String get activeBranchId => _sessionStorage.activeBranchId ?? '';
@@ -55,9 +60,18 @@ class ProfileViewModel extends ChangeNotifier {
     if (ctx?.employee != null) {
       return '${ctx!.employee!.firstName} ${ctx.employee!.lastName}'.trim();
     }
-    final customerName = ctx?.customer?['fullName']?.toString();
-    if (customerName != null && customerName.isNotEmpty) {
-      return customerName;
+    final cust = ctx?.customer;
+    if (cust != null) {
+      final first = cust['firstName']?.toString().trim() ?? '';
+      final last = cust['lastName']?.toString().trim() ?? '';
+      final combined = '$first $last'.trim();
+      if (combined.isNotEmpty) return combined;
+      final business = cust['businessName']?.toString().trim() ?? '';
+      if (business.isNotEmpty) return business;
+      final fullName = cust['fullName']?.toString().trim() ?? '';
+      if (fullName.isNotEmpty) return fullName;
+      final name = cust['name']?.toString().trim() ?? '';
+      if (name.isNotEmpty) return name;
     }
     return email.isNotEmpty ? email : 'DriveOS User';
   }
@@ -85,9 +99,13 @@ class ProfileViewModel extends ChangeNotifier {
       return '${employee.documentType}: ${employee.documentNumber}';
     }
     final cust = profileContext?.customer;
-    final docNum = cust?['docNumber']?.toString() ?? '';
+    final docNum =
+        (cust?['documentNumber'] ?? cust?['docNumber'])?.toString().trim() ??
+        '';
     if (docNum.isNotEmpty) {
-      final docType = cust?['docType']?.toString() ?? 'DNI';
+      final docType =
+          (cust?['documentType'] ?? cust?['docType'])?.toString().trim() ??
+          'DNI';
       return '$docType: $docNum';
     }
     return '—';
@@ -139,6 +157,11 @@ class ProfileViewModel extends ChangeNotifier {
     try {
       profileContext = await _getMyProfileContext();
       await _ensureBranchContext();
+      if (roleDisplay == 'Customer' && _getBranchCatalog != null) {
+        customerBranches = await _getBranchCatalog().catchError(
+          (_) => <CustomerBranchCatalogItem>[],
+        );
+      }
       isLoading = false;
       notifyListeners();
     } catch (error) {

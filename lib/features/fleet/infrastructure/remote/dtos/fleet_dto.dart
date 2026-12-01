@@ -52,21 +52,23 @@ class AppointmentDto {
 
   /// Deserializes [json] using Dart 3 map pattern matching.
   factory AppointmentDto.fromJson(Map<String, dynamic> json) {
-    if (json case {
-      'id': final String id,
-      'branchId': final String branchId,
-      'customerId': final String customerId,
-      'vehicleId': final String vehicleId,
-      'scheduledStart': final String startRaw,
-      'scheduledEnd': final String endRaw,
-    }) {
+    final id = json['id']?.toString() ?? '';
+    final branchId = json['branchId']?.toString() ?? '';
+    final vehicleId = json['vehicleId']?.toString() ?? '';
+    final startRaw = json['scheduledStart']?.toString() ?? '';
+    if (id.isNotEmpty && startRaw.isNotEmpty) {
+      final start = DateTime.tryParse(startRaw) ?? DateTime.now();
+      final endRaw = json['scheduledEnd']?.toString();
+      final end = (endRaw != null && endRaw.isNotEmpty)
+          ? (DateTime.tryParse(endRaw) ?? start.add(const Duration(hours: 1)))
+          : start.add(const Duration(hours: 1));
       return AppointmentDto(
         id: id,
         branchId: branchId,
-        customerId: customerId,
+        customerId: json['customerId']?.toString() ?? '',
         vehicleId: vehicleId,
-        scheduledStart: DateTime.tryParse(startRaw) ?? DateTime.now(),
-        scheduledEnd: DateTime.tryParse(endRaw) ?? DateTime.now(),
+        scheduledStart: start,
+        scheduledEnd: end,
         status: json['status']?.toString() ?? 'SCHEDULED',
         notes: json['notes']?.toString(),
         cancellationReason: json['cancellationReason']?.toString(),
@@ -247,16 +249,14 @@ class VehicleDto {
 
   /// Deserializes [json] using Dart 3 map pattern matching.
   factory VehicleDto.fromJson(Map<String, dynamic> json) {
-    if (json case {
-      'id': final String id,
-      'tenantId': final String tenantId,
-      'customerId': final String customerId,
-      'plate': final String plate,
-    }) {
+    final id = json['id']?.toString() ?? '';
+    final plate =
+        (json['plate'] ?? json['plateNumber'])?.toString() ?? '';
+    if (id.isNotEmpty && plate.isNotEmpty) {
       return VehicleDto(
         id: id,
-        tenantId: tenantId,
-        customerId: customerId,
+        tenantId: json['tenantId']?.toString() ?? '',
+        customerId: json['customerId']?.toString() ?? '',
         plate: plate,
         brand: json['brand']?.toString() ?? '',
         model: json['model']?.toString() ?? '',
@@ -264,7 +264,7 @@ class VehicleDto {
         vin: json['vin']?.toString() ?? '',
         validationStatus: json['validationStatus']?.toString() ?? 'PENDING',
         status: json['status']?.toString() ?? 'ACTIVE',
-        imageUrl: json['imageUrl']?.toString(),
+        imageUrl: (json['imageUrl'] ?? json['photoUrl'])?.toString(),
         createdAt: json['createdAt'] != null
             ? DateTime.tryParse(json['createdAt'].toString())
             : null,

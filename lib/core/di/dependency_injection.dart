@@ -780,6 +780,7 @@ void setupDependencies() {
       () => ProfileViewModel(
         getMyProfileContext: getIt<GetMyProfileContext>(),
         uploadMyProfileImage: getIt<UploadMyProfileImage>(),
+        getBranchCatalog: getIt<GetBranchCatalog>(),
         sessionStorage: getIt<SessionStorage>(),
       ),
     );
