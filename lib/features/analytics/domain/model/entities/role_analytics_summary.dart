@@ -55,6 +55,9 @@ class EmployeeAnalyticsSummary {
   /// Number of pending tasks.
   final int pendingTasksCount;
 
+  /// Number of in-progress (`DOING`) tasks.
+  final int doingTasksCount;
+
   /// Number of completed tasks.
   final int completedTasksCount;
 
@@ -64,14 +67,19 @@ class EmployeeAnalyticsSummary {
   /// Raw assigned work order summaries.
   final List<Map<String, dynamic>> assignedWorkOrders;
 
+  /// Raw assigned tasks payload.
+  final List<Map<String, dynamic>> assignedTasks;
+
   /// Creates an [EmployeeAnalyticsSummary].
   const EmployeeAnalyticsSummary({
     required this.employeeId,
     this.branchIds = const [],
     required this.assignedWorkOrdersCount,
     required this.pendingTasksCount,
+    this.doingTasksCount = 0,
     required this.completedTasksCount,
     required this.activeDtcAlertsCount,
     this.assignedWorkOrders = const [],
+    this.assignedTasks = const [],
   });
 }
