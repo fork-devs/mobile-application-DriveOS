@@ -77,28 +77,43 @@ Future<String?> resolveBranchDisplayName(String branchId) async {
     // Non-admin roles may fall back to the public authenticated catalog.
   }
 
-  try {
-    final catalog = await client.get('${ApiConstants.branches}/catalog');
-    final items = switch (catalog) {
-      final List list => list,
-      final Map<String, dynamic> map =>
-        (map['content'] ??
-                map['items'] ??
-                map['data'] ??
-                map['results'] ??
-                const [])
-            as List,
-      _ => const [],
-    };
-    for (final item in items.whereType<Map<String, dynamic>>()) {
-      if (item['id']?.toString() == branchId) {
-        final name = item['name']?.toString().trim();
-        if (name != null && name.isNotEmpty) return name;
+  for (final path in [
+    '${ApiConstants.branches}/catalog',
+    '/api/v1/inventory/branches',
+  ]) {
+    try {
+      final response = await client.get(path);
+      final items = _extractList(response);
+      for (final item in items.whereType<Map<String, dynamic>>()) {
+        if (item['id']?.toString() == branchId) {
+          final name = item['name']?.toString().trim();
+          if (name != null && name.isNotEmpty) return name;
+        }
       }
-    }
-  } catch (_) {
-    // Ignore when branch catalog is unavailable.
+    } catch (_) {}
   }
 
+  try {
+    final invBranch = await client.get('/api/v1/inventory/branches/$branchId');
+    if (invBranch is Map<String, dynamic>) {
+      final name = invBranch['name']?.toString().trim();
+      if (name != null && name.isNotEmpty) return name;
+    }
+  } catch (_) {}
+
   return null;
+}
+
+List<dynamic> _extractList(dynamic raw) {
+  return switch (raw) {
+    final List list => list,
+    final Map<String, dynamic> map =>
+      (map['content'] ??
+              map['items'] ??
+              map['data'] ??
+              map['results'] ??
+              const [])
+          as List,
+    _ => const [],
+  };
 }
