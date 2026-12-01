@@ -1,13 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mobile_application_driveos/core/auth/mobile_role_scope.dart';
+import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
+import 'package:mobile_application_driveos/features/analytics/application/analytics_application.dart';
 import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 import 'package:mobile_application_driveos/features/iot/application/iot_application.dart';
 import 'package:mobile_application_driveos/features/iot/domain/iot_domain.dart';
+import 'package:mobile_application_driveos/features/operations/application/operations_application.dart';
 
 /// Presentation ViewModel managing branch OBD2 devices, active vehicle
 /// registrations, and DTC telemetry alerts.
@@ -178,22 +182,45 @@ class TelemetryViewModel extends ChangeNotifier {
         }
       }();
 
+      final isTechnician =
+          RoleRouter.resolveScopeOrNull(_sessionStorage.roles) ==
+          MobileRoleScope.technician;
+      final assignedFuture = isTechnician
+          ? _resolveTechnicianAssignedVehicleIds(targetBranch)
+          : Future.value(<String>{});
+
       final results = await Future.wait([
         devicesFuture,
         regsFuture,
         vehiclesFuture,
+        assignedFuture,
       ]);
       devices = results[0] as List<Obd2Device>;
-      registrations = results[1] as List<Obd2DeviceRegistration>;
-      final loadedVehicles = results[2] as List<Vehicle>;
+      final rawRegistrations = results[1] as List<Obd2DeviceRegistration>;
+      final rawVehicles = results[2] as List<Vehicle>;
+      final assignedVehicleIds = results[3] as Set<String>;
+
+      registrations = isTechnician
+          ? rawRegistrations
+              .where((r) => assignedVehicleIds.contains(r.vehicleId))
+              .toList()
+          : rawRegistrations;
+      final loadedVehicles = isTechnician
+          ? rawVehicles
+              .where((v) => assignedVehicleIds.contains(v.id))
+              .toList()
+          : rawVehicles;
+
       vehiclesById = {for (final v in loadedVehicles) v.id: v};
       fallbackVehicleId =
           loadedVehicles.isNotEmpty ? loadedVehicles.first.id : '';
 
-      final vehicleIds = <String>{
-        ...registrations.map((r) => r.vehicleId),
-        ...loadedVehicles.map((v) => v.id),
-      };
+      final vehicleIds = isTechnician
+          ? assignedVehicleIds
+          : <String>{
+              ...registrations.map((r) => r.vehicleId),
+              ...loadedVehicles.map((v) => v.id),
+            };
 
       if (vehicleIds.isEmpty) {
         dtcAlerts = const [];
@@ -258,6 +285,54 @@ class TelemetryViewModel extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<Set<String>> _resolveTechnicianAssignedVehicleIds(
+    String branchId,
+  ) async {
+    final vehicleIds = <String>{};
+    final assignedOrderIds = <String>{};
+    String? employeeId;
+
+    if (getIt.isRegistered<GetAnalytics>()) {
+      try {
+        final summary = await getIt<GetAnalytics>().employeeSummary();
+        employeeId = summary.employeeId;
+        for (final item in summary.assignedWorkOrders) {
+          final orderId = (item['orderId'] ?? item['workOrderId'] ?? item['id'])
+              ?.toString();
+          if (orderId != null && orderId.isNotEmpty) {
+            assignedOrderIds.add(orderId);
+          }
+          final vId = item['vehicleId']?.toString();
+          if (vId != null && vId.isNotEmpty) {
+            vehicleIds.add(vId);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (getIt.isRegistered<ManageWorkOrders>()) {
+      try {
+        final orders = await getIt<ManageWorkOrders>().list(
+          branchId: branchId.isNotEmpty ? branchId : null,
+        );
+        for (final order in orders) {
+          final matchesOrder = assignedOrderIds.contains(order.orderId);
+          final matchesMechanic =
+              employeeId != null &&
+              employeeId.isNotEmpty &&
+              order.mechanicId == employeeId;
+          if ((matchesOrder || matchesMechanic) &&
+              order.vehicleId != null &&
+              order.vehicleId!.isNotEmpty) {
+            vehicleIds.add(order.vehicleId!);
+          }
+        }
+      } catch (_) {}
+    }
+
+    return vehicleIds;
   }
 
   /// Registers a new OBD2 dongle in the active branch with at least one
