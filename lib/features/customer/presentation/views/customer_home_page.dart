@@ -964,6 +964,12 @@ class _WorkOrderSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final displayTitle = (order.title != null && order.title!.trim().isNotEmpty)
+        ? order.title!.trim()
+        : ((order.customerConcern != null &&
+                  order.customerConcern!.trim().isNotEmpty)
+              ? order.customerConcern!.trim()
+              : order.number);
     return DriveOSTactileCard(
       onTap: onTap,
       child: Container(
@@ -979,13 +985,19 @@ class _WorkOrderSummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  order.number,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: DriveOSColors.primaryBlue,
+                Expanded(
+                  child: Text(
+                    displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: DriveOSColors.graphiteText,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Row(
                   children: [
                     Text(
@@ -993,7 +1005,7 @@ class _WorkOrderSummaryCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: DriveOSColors.graphiteText,
+                        color: DriveOSColors.primaryBlue,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -1006,6 +1018,17 @@ class _WorkOrderSummaryCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (displayTitle != order.number) ...[
+              const SizedBox(height: 4),
+              Text(
+                order.number,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: DriveOSColors.graphiteText.withValues(alpha: 0.6),
+                ),
+              ),
+            ],
             if (order.diagnosis != null && order.diagnosis!.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
