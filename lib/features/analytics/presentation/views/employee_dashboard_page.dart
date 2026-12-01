@@ -137,6 +137,7 @@ class _EmployeeDashboardPageState extends State<EmployeeDashboardPage> {
                             assignedOrdersCount:
                                 summary?.assignedWorkOrdersCount ?? 0,
                             pendingTasksCount: summary?.pendingTasksCount ?? 0,
+                            doingTasksCount: summary?.doingTasksCount ?? 0,
                             completedTasksCount:
                                 summary?.completedTasksCount ?? 0,
                             assignedLabel: loc.translate('assigned_orders'),
@@ -316,6 +317,22 @@ class _EmployeeDashboardPageState extends State<EmployeeDashboardPage> {
                                                   ),
                                                 ),
                                               ],
+                                              if (item['assignedTasks']
+                                                      is List &&
+                                                  (item['assignedTasks']
+                                                          as List)
+                                                      .isNotEmpty) ...[
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  '${(item['assignedTasks'] as List).length} assigned ${(item['assignedTasks'] as List).length == 1 ? 'task' : 'tasks'}',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: DriveOSColors
+                                                        .primaryBlue,
+                                                  ),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),
@@ -345,6 +362,7 @@ class _EmployeeTaskProgressCard extends StatelessWidget {
   const _EmployeeTaskProgressCard({
     required this.assignedOrdersCount,
     required this.pendingTasksCount,
+    required this.doingTasksCount,
     required this.completedTasksCount,
     required this.assignedLabel,
     required this.pendingLabel,
@@ -354,6 +372,7 @@ class _EmployeeTaskProgressCard extends StatelessWidget {
 
   final int assignedOrdersCount;
   final int pendingTasksCount;
+  final int doingTasksCount;
   final int completedTasksCount;
   final String assignedLabel;
   final String pendingLabel;
@@ -362,7 +381,8 @@ class _EmployeeTaskProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalTasks = pendingTasksCount + completedTasksCount;
+    final totalTasks =
+        pendingTasksCount + doingTasksCount + completedTasksCount;
     final completionRatio =
         totalTasks > 0 ? completedTasksCount / totalTasks : 0.0;
     final completionPercent = (completionRatio * 100).round();
@@ -433,17 +453,24 @@ class _EmployeeTaskProgressCard extends StatelessWidget {
                 _MiniStatRow(
                   label: assignedLabel,
                   value: '$assignedOrdersCount',
+                  color: DriveOSColors.graphiteText,
+                  onTap: onOrdersTap,
+                ),
+                const SizedBox(height: 6),
+                _MiniStatRow(
+                  label: 'In Progress',
+                  value: '$doingTasksCount',
                   color: DriveOSColors.primaryBlue,
                   onTap: onOrdersTap,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 _MiniStatRow(
                   label: pendingLabel,
                   value: '$pendingTasksCount',
                   color: const Color(0xFFD97706),
                   onTap: onOrdersTap,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 _MiniStatRow(
                   label: completedLabel,
                   value: '$completedTasksCount',

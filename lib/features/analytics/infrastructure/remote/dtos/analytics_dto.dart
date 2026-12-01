@@ -389,6 +389,9 @@ class EmployeeAnalyticsSummaryDto {
   /// Pending tasks count.
   final int pendingTasksCount;
 
+  /// In-progress (`DOING`) tasks count.
+  final int doingTasksCount;
+
   /// Completed tasks count.
   final int completedTasksCount;
 
@@ -398,15 +401,20 @@ class EmployeeAnalyticsSummaryDto {
   /// Assigned work orders payload.
   final List<Map<String, dynamic>> assignedWorkOrders;
 
+  /// Assigned tasks payload.
+  final List<Map<String, dynamic>> assignedTasks;
+
   /// Creates an [EmployeeAnalyticsSummaryDto].
   const EmployeeAnalyticsSummaryDto({
     required this.employeeId,
     this.branchIds = const [],
     required this.assignedWorkOrdersCount,
     required this.pendingTasksCount,
+    this.doingTasksCount = 0,
     required this.completedTasksCount,
     required this.activeDtcAlertsCount,
     this.assignedWorkOrders = const [],
+    this.assignedTasks = const [],
   });
 
   /// Deserializes [json] using Dart 3 map pattern matching.
@@ -421,11 +429,13 @@ class EmployeeAnalyticsSummaryDto {
         assignedWorkOrdersCount:
             (json['assignedWorkOrdersCount'] as num?)?.toInt() ?? 0,
         pendingTasksCount: (json['pendingTasksCount'] as num?)?.toInt() ?? 0,
+        doingTasksCount: (json['doingTasksCount'] as num?)?.toInt() ?? 0,
         completedTasksCount:
             (json['completedTasksCount'] as num?)?.toInt() ?? 0,
         activeDtcAlertsCount:
             (json['activeDtcAlertsCount'] as num?)?.toInt() ?? 0,
         assignedWorkOrders: _castMapList(json['assignedWorkOrders']),
+        assignedTasks: _castMapList(json['assignedTasks']),
       );
     }
     throw const FormatException(
@@ -439,9 +449,11 @@ class EmployeeAnalyticsSummaryDto {
         branchIds: branchIds,
         assignedWorkOrdersCount: assignedWorkOrdersCount,
         pendingTasksCount: pendingTasksCount,
+        doingTasksCount: doingTasksCount,
         completedTasksCount: completedTasksCount,
         activeDtcAlertsCount: activeDtcAlertsCount,
         assignedWorkOrders: assignedWorkOrders,
+        assignedTasks: assignedTasks,
       );
 }
 
