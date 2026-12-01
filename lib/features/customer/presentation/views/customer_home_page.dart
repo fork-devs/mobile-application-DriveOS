@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile_application_driveos/core/di/dependency_injection.dart';
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/theme/app_theme.dart';
@@ -137,7 +138,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
             onPressed: () => Navigator.of(dialogCtx).pop(),
             child: const Text('Close'),
           ),
-          FilledButton.icon(
+          OutlinedButton.icon(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: session.checkoutUrl));
               if (!dialogCtx.mounted) return;
@@ -151,6 +152,35 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
             },
             icon: const Icon(Icons.copy_rounded, size: 16),
             label: const Text('Copy Link'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              final uri = Uri.tryParse(session.checkoutUrl);
+              var launched = false;
+              if (uri != null) {
+                try {
+                  launched = await launchUrl(
+                    uri,
+                    mode: LaunchMode.externalApplication,
+                  );
+                } catch (_) {
+                  launched = false;
+                }
+              }
+              if (!dialogCtx.mounted) return;
+              if (launched) {
+                Navigator.of(dialogCtx).pop();
+                await vm.load();
+              } else if (mounted) {
+                DriveOSToast.show(
+                  context,
+                  'Could not open browser. Use Copy Link instead.',
+                  type: DriveOSToastType.error,
+                );
+              }
+            },
+            icon: const Icon(Icons.open_in_browser_rounded, size: 16),
+            label: const Text('Open in Browser'),
           ),
         ],
       ),
