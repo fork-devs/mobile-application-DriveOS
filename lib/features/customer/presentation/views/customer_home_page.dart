@@ -962,8 +962,9 @@ class _WorkOrderSummaryCard extends StatelessWidget {
 
   static double _progressForStatus(String status) {
     return switch (status.toUpperCase()) {
-      'COMPLETED' || 'CLOSED' || 'PAID' => 1.0,
-      'READY' || 'IN_QUALITY_CONTROL' => 0.85,
+      'DELIVERED' || 'COMPLETED' || 'CLOSED' || 'PAID' => 1.0,
+      'READY' => 0.9,
+      'IN_QUALITY_CONTROL' => 0.75,
       'IN_PROGRESS' || 'DIAGNOSIS' || 'IN_DIAGNOSIS' => 0.5,
       'QUOTED' || 'APPROVED' => 0.25,
       _ => 0.0,

@@ -163,7 +163,8 @@ class CustomerHomeViewModel extends ChangeNotifier {
     final matchingOrder =
         workOrders.where((o) => o.orderId == quote.workOrderId).firstOrNull;
     if (matchingOrder == null) return true;
-    return matchingOrder.status.toUpperCase() == 'COMPLETED';
+    final orderStatus = matchingOrder.status.toUpperCase();
+    return orderStatus == 'READY' || orderStatus == 'COMPLETED';
   }
 
   /// Loads summary, branches, work orders, quotes, vehicles, DTC alerts, and
