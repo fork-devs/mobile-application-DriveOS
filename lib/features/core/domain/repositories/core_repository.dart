@@ -32,6 +32,11 @@ abstract interface class CoreRepository {
   /// Lists all branches belonging to [workshopId].
   Future<List<Branch>> getBranchesByWorkshop(String workshopId);
 
+  /// Lists active branches from the public customer catalog.
+  Future<List<CustomerBranchCatalogItem>> getBranchCatalog({
+    String? workshopId,
+  });
+
   /// Fetches a branch by [branchId].
   Future<Branch> getBranchById(String branchId);
 

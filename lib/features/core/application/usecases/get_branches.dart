@@ -121,3 +121,15 @@ class SelectActiveBranch {
     );
   }
 }
+
+/// Use case that lists active branches from the public customer catalog.
+class GetBranchCatalog {
+  final CoreRepository _repository;
+
+  /// Creates a [GetBranchCatalog] use case.
+  const GetBranchCatalog(this._repository);
+
+  /// Returns active workshop branches enriched with brand metadata.
+  Future<List<CustomerBranchCatalogItem>> call({String? workshopId}) =>
+      _repository.getBranchCatalog(workshopId: workshopId);
+}

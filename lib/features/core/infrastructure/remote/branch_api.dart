@@ -22,6 +22,26 @@ class BranchApi {
         .toList();
   }
 
+  /// Lists active branches from the public customer catalog.
+  Future<List<CustomerBranchCatalogItemDto>> getBranchesCatalog({
+    String? workshopId,
+  }) async {
+    final response = await _apiClient.get(
+      ApiConstants.branchesCatalog,
+      queryParameters: workshopId != null && workshopId.isNotEmpty
+          ? {'workshopId': workshopId}
+          : null,
+    );
+    final list = response as List<dynamic>;
+    return list
+        .map(
+          (item) => CustomerBranchCatalogItemDto.fromJson(
+            item as Map<String, dynamic>,
+          ),
+        )
+        .toList();
+  }
+
   /// Fetches a single branch by [branchId].
   Future<BranchDto> getBranchById(String branchId) async {
     final response = await _apiClient.get(ApiConstants.branchById(branchId));

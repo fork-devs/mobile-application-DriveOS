@@ -51,6 +51,7 @@ class ApiConstants {
   static const String plans = '/api/v1/plans';
   static const String workshops = '/api/v1/workshops';
   static const String branches = '/api/v1/branches';
+  static const String branchesCatalog = '/api/v1/branches/catalog';
   static const String owners = '/api/v1/owners';
   static const String employees = '/api/v1/employees';
   static const String profiles = '/api/v1/profiles';

@@ -141,6 +141,123 @@ class BranchDto {
       );
 }
 
+/// Wire DTO representing an item from `GET /api/v1/branches/catalog`.
+class CustomerBranchCatalogItemDto {
+  /// The branch identifier.
+  final String branchId;
+
+  /// The parent workshop identifier.
+  final String workshopId;
+
+  /// Commercial brand name of the workshop.
+  final String workshopBrandName;
+
+  /// Legal business name of the workshop.
+  final String workshopBusinessName;
+
+  /// Internal branch code.
+  final String branchCode;
+
+  /// Branch display name.
+  final String branchName;
+
+  /// Street address.
+  final String address;
+
+  /// Contact phone number.
+  final String phone;
+
+  /// Optional cover or banner image URL.
+  final String? coverImageUrl;
+
+  /// Optional latitude.
+  final double? latitude;
+
+  /// Optional longitude.
+  final double? longitude;
+
+  /// Average rating.
+  final double averageRating;
+
+  /// Review count.
+  final int reviewCount;
+
+  /// Active bays count.
+  final int activeBaysCount;
+
+  /// Free bays today.
+  final int freeBaysToday;
+
+  /// Creates a [CustomerBranchCatalogItemDto].
+  const CustomerBranchCatalogItemDto({
+    required this.branchId,
+    required this.workshopId,
+    required this.workshopBrandName,
+    required this.workshopBusinessName,
+    required this.branchCode,
+    required this.branchName,
+    required this.address,
+    required this.phone,
+    this.coverImageUrl,
+    this.latitude,
+    this.longitude,
+    this.averageRating = 0.0,
+    this.reviewCount = 0,
+    this.activeBaysCount = 0,
+    this.freeBaysToday = 0,
+  });
+
+  /// Deserializes [json] from `GET /api/v1/branches/catalog`.
+  factory CustomerBranchCatalogItemDto.fromJson(Map<String, dynamic> json) {
+    final id = json['id']?.toString() ?? json['branchId']?.toString() ?? '';
+    final workshopId = json['workshopId']?.toString() ?? '';
+    final branchName =
+        json['name']?.toString() ?? json['branchName']?.toString() ?? '';
+    if (id.isEmpty) {
+      throw const FormatException(
+        'Invalid or incomplete CustomerBranchCatalogItem JSON.',
+      );
+    }
+    return CustomerBranchCatalogItemDto(
+      branchId: id,
+      workshopId: workshopId,
+      workshopBrandName: json['workshopBrandName']?.toString() ?? '',
+      workshopBusinessName: json['workshopBusinessName']?.toString() ?? '',
+      branchCode: json['code']?.toString() ?? json['branchCode']?.toString() ?? '',
+      branchName: branchName,
+      address: json['address']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      coverImageUrl:
+          json['coverImageUrl']?.toString() ?? json['bannerImageUrl']?.toString(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      averageRating: (json['averageRating'] as num?)?.toDouble() ?? 0.0,
+      reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
+      activeBaysCount: (json['activeBaysCount'] as num?)?.toInt() ?? 0,
+      freeBaysToday: (json['freeBaysToday'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// Converts this DTO into a [CustomerBranchCatalogItem] domain entity.
+  CustomerBranchCatalogItem toDomain() => CustomerBranchCatalogItem(
+        branchId: branchId,
+        workshopId: workshopId,
+        workshopBrandName: workshopBrandName,
+        workshopBusinessName: workshopBusinessName,
+        branchCode: branchCode,
+        branchName: branchName,
+        address: address,
+        phone: phone,
+        coverImageUrl: coverImageUrl,
+        latitude: latitude,
+        longitude: longitude,
+        averageRating: averageRating,
+        reviewCount: reviewCount,
+        activeBaysCount: activeBaysCount,
+        freeBaysToday: freeBaysToday,
+      );
+}
+
 /// Wire DTO representing a `PlanResponse` from `erp-tenant-service`.
 class SubscriptionPlanDto {
   /// The plan identifier.
