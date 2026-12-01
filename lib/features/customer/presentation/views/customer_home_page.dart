@@ -94,13 +94,14 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
   }
 
   Future<void> _handlePayQuote(CustomerHomeViewModel vm, Quote quote) async {
+    final loc = AppLocalizations.of(context);
     final session = await vm.createMercadoPagoSession(quote);
     if (!mounted) return;
 
     if (session == null) {
       DriveOSToast.show(
         context,
-        vm.errorMessage ?? 'Unable to generate Mercado Pago link.',
+        vm.errorMessage ?? loc.translate('mercadopago_session_error'),
         type: DriveOSToastType.error,
       );
       return;
@@ -109,19 +110,19 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     await showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Mercado Pago Checkout'),
+        title: Text(loc.translate('mercadopago_checkout_title')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Amount due: S/ ${quote.totalAmount.toStringAsFixed(2)}',
+              '${loc.translate('amount_due_label')}: S/ ${quote.totalAmount.toStringAsFixed(2)}',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Tap "Open in Browser" to complete your payment, or press and hold it to copy the link.',
-              style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
+            Text(
+              loc.translate('mercadopago_tap_hint'),
+              style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
             ),
             const SizedBox(height: 12),
             SelectableText(
@@ -136,7 +137,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Close'),
+            child: Text(loc.translate('close')),
           ),
           FilledButton.icon(
             onPressed: () async {
@@ -159,7 +160,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
               } else if (mounted) {
                 DriveOSToast.show(
                   context,
-                  'Could not open browser. Hold button to copy link.',
+                  loc.translate('browser_open_error'),
                   type: DriveOSToastType.error,
                 );
               }
@@ -171,12 +172,12 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
               if (!mounted) return;
               DriveOSToast.show(
                 context,
-                'Mercado Pago link copied to clipboard.',
+                loc.translate('mercadopago_link_copied'),
                 type: DriveOSToastType.success,
               );
             },
             icon: const Icon(Icons.open_in_browser_rounded, size: 16),
-            label: const Text('Open in Browser'),
+            label: Text(loc.translate('open_in_browser')),
           ),
         ],
       ),
@@ -201,10 +202,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           _ => loc.translate('customer_portal_title'),
         };
         final headerSubtitle = switch (_selectedTab) {
-          1 => 'Manage your vehicles and OBD-II telemetry',
-          2 => 'Schedule and track workshop visits',
-          3 => 'Live repair progress and evidences',
-          4 => 'Review quotes and pay online',
+          1 => loc.translate('customer_vehicles_header_sub'),
+          2 => loc.translate('customer_appointments_header_sub'),
+          3 => loc.translate('customer_orders_header_sub'),
+          4 => loc.translate('customer_payments_header_sub'),
           _ => email.isNotEmpty ? email : null,
         };
 
@@ -214,7 +215,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
             padding: const EdgeInsets.only(bottom: 4),
             child: DriveOSPrimaryPillButton(
               key: const Key('fab_customer_add_vehicle'),
-              label: 'Add Vehicle',
+              label: loc.translate('add_vehicle'),
               icon: Icons.add_rounded,
               onPressed: () => _openAddVehicle(vm),
             ),
@@ -486,9 +487,9 @@ class _SummaryTab extends StatelessWidget {
           ],
           if (activeOrders.isNotEmpty) ...[
             const SizedBox(height: 20),
-            const Text(
-              'WORKSHOP PROGRESS',
-              style: TextStyle(
+            Text(
+              AppLocalizations.of(context).translate('workshop_progress_section'),
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF64748B),
@@ -520,9 +521,9 @@ class _SummaryTab extends StatelessWidget {
                     vm!.canPayQuote(q),
               )) ...[
             const SizedBox(height: 14),
-            const Text(
-              'PENDING ACTIONS',
-              style: TextStyle(
+            Text(
+              AppLocalizations.of(context).translate('pending_actions_section'),
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF64748B),
@@ -589,6 +590,7 @@ class _WelcomeHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final healthColor = dtcCount > 0
         ? DriveOSColors.severityAmber
         : DriveOSColors.secondaryTeal;
@@ -620,9 +622,9 @@ class _WelcomeHeroCard extends StatelessWidget {
                     color: DriveOSColors.secondaryTeal.withValues(alpha: 0.45),
                   ),
                 ),
-                child: const Text(
-                  'CUSTOMER PORTAL',
-                  style: TextStyle(
+                child: Text(
+                  loc.translate('customer_welcome_badge'),
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -632,7 +634,7 @@ class _WelcomeHeroCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                'Health $healthPercent%',
+                '${loc.translate('health_label')} $healthPercent%',
                 style: TextStyle(
                   color: healthColor,
                   fontSize: 13,
@@ -642,9 +644,9 @@ class _WelcomeHeroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Your Vehicle Care Center',
-            style: TextStyle(
+          Text(
+            loc.translate('customer_welcome_title'),
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 20,
               fontWeight: FontWeight.w800,
@@ -698,9 +700,10 @@ class _VehiclesTab extends StatelessWidget {
             icon: Icons.directions_car_outlined,
             color: DriveOSColors.primaryBlue,
             title: loc.translate('customer_no_vehicles'),
-            subtitle:
-                'Register your vehicle to track maintenance history, OBD-II health, and schedule visits.',
-            actionLabel: onAddVehicle != null ? 'Register Vehicle' : null,
+            subtitle: loc.translate('no_vehicles_subtitle'),
+            actionLabel: onAddVehicle != null
+                ? loc.translate('register_vehicle')
+                : null,
             onAction: onAddVehicle,
           ),
         ],
@@ -866,10 +869,11 @@ class _AppointmentsTab extends StatelessWidget {
           _CustomerMessageCard(
             icon: Icons.calendar_today_outlined,
             color: DriveOSColors.primaryBlue,
-            title: 'No upcoming appointments',
-            subtitle:
-                'Select a workshop branch and time slot to schedule your next service visit.',
-            actionLabel: onSchedule != null ? 'Schedule Appointment' : null,
+            title: AppLocalizations.of(context).translate('no_appointments_customer'),
+            subtitle: AppLocalizations.of(context).translate('no_appointments_customer_sub'),
+            actionLabel: onSchedule != null
+                ? AppLocalizations.of(context).translate('schedule_appointment')
+                : null,
             onAction: onSchedule,
           ),
         ],
@@ -931,8 +935,7 @@ class _OrdersTab extends StatelessWidget {
             icon: Icons.build_outlined,
             color: DriveOSColors.secondaryTeal,
             title: loc.translate('customer_no_orders'),
-            subtitle:
-                'When your vehicle enters the workshop, you can follow diagnosis, tasks, and photo evidences here.',
+            subtitle: loc.translate('no_orders_customer_sub'),
           ),
         ],
       );
@@ -997,21 +1000,22 @@ class _WorkOrderSummaryCard extends StatelessWidget {
     };
   }
 
-  static String _statusLabel(String status) {
+  static String _statusLabel(AppLocalizations loc, String status) {
     return switch (status.toUpperCase()) {
-      'OPEN' => 'Open',
-      'RECEIVED' => 'Received',
-      'IN_DIAGNOSIS' || 'DIAGNOSIS' => 'In Diagnosis',
-      'QUOTED' => 'Quoted',
-      'APPROVED' => 'Approved',
-      'IN_PROGRESS' => 'In Progress',
-      'IN_QUALITY_CONTROL' => 'Quality Control',
-      'READY' => 'Ready',
-      'COMPLETED' => 'Completed',
-      'PAID' => 'Paid',
-      'CLOSED' => 'Closed',
-      'CANCELED' || 'CANCELLED' => 'Canceled',
-      'REJECTED' => 'Rejected',
+      'OPEN' => loc.translate('status_open'),
+      'RECEIVED' => loc.translate('status_received'),
+      'IN_DIAGNOSIS' || 'DIAGNOSIS' => loc.translate('status_in_diagnosis'),
+      'QUOTED' => loc.translate('status_quoted'),
+      'APPROVED' => loc.translate('status_approved'),
+      'IN_PROGRESS' => loc.translate('status_in_progress'),
+      'IN_QUALITY_CONTROL' => loc.translate('status_quality_control'),
+      'READY' => loc.translate('status_ready'),
+      'COMPLETED' => loc.translate('status_completed'),
+      'PAID' => loc.translate('status_paid'),
+      'DELIVERED' => loc.translate('status_delivered'),
+      'CLOSED' => loc.translate('status_closed'),
+      'CANCELED' || 'CANCELLED' => loc.translate('status_canceled'),
+      'REJECTED' => loc.translate('status_rejected'),
       _ => status
           .split('_')
           .where((w) => w.isNotEmpty)
@@ -1022,6 +1026,7 @@ class _WorkOrderSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     final statusColor = _statusColor(order.status);
     final itemsTotal = order.items.fold<double>(
       0.0,
@@ -1113,7 +1118,7 @@ class _WorkOrderSummaryCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    _statusLabel(order.status),
+                    _statusLabel(loc, order.status),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -1255,8 +1260,7 @@ class _QuotesTab extends StatelessWidget {
             icon: Icons.receipt_long_outlined,
             color: DriveOSColors.severityAmber,
             title: loc.translate('customer_no_quotes'),
-            subtitle:
-                'When the workshop issues a quote for your vehicle, you can review, approve, and pay it here.',
+            subtitle: loc.translate('no_quotes_customer_sub'),
           ),
         ],
       );
@@ -1335,13 +1339,13 @@ class _CustomerQuoteCard extends StatelessWidget {
     final String statusLabel;
     if (isPaid) {
       statusColor = DriveOSColors.primaryBlue;
-      statusLabel = 'PAID';
+      statusLabel = loc.translate('status_paid');
     } else if (upper == 'APPROVED') {
       statusColor = DriveOSColors.preventiveGreen;
-      statusLabel = 'APPROVED';
+      statusLabel = loc.translate('status_approved');
     } else if (upper == 'CANCELED' || upper == 'CANCELLED') {
       statusColor = DriveOSColors.severityCrimson;
-      statusLabel = 'CANCELED';
+      statusLabel = loc.translate('status_canceled');
     } else {
       statusColor = DriveOSColors.severityAmber;
       statusLabel = upper;
@@ -1355,7 +1359,7 @@ class _CustomerQuoteCard extends StatelessWidget {
         ? workOrder!.title!.trim()
         : (vehicle != null
               ? '${vehicle!.brand} ${vehicle!.model}'.trim()
-              : 'Service Quote');
+              : loc.translate('service_quote_fallback'));
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1570,7 +1574,7 @@ class _CustomerQuoteCard extends StatelessWidget {
                         ),
                       )
                     : const Icon(Icons.payment_rounded, size: 18),
-                label: const Text('Pay with Mercado Pago'),
+                label: Text(loc.translate('pay_with_mercadopago')),
               ),
             ),
           ],

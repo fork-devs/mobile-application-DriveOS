@@ -96,11 +96,11 @@ class CustomerVehicleDetailPage extends StatelessWidget {
           return Scaffold(
             backgroundColor: DriveOSColors.warmNeutral,
             body: DriveOSCollapsibleHeaderBody(
-              header: const DriveOSPageHeader(
-                title: 'Vehicle Details',
+              header: DriveOSPageHeader(
+                title: loc.translate('vehicle_details_title'),
                 showBackButton: true,
               ),
-              body: const Center(child: Text('Vehicle not found.')),
+              body: Center(child: Text(loc.translate('vehicle_not_found'))),
             ),
           );
         }
@@ -194,10 +194,10 @@ class CustomerVehicleDetailPage extends StatelessWidget {
                             color: DriveOSColors.primaryBlue,
                           ),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Vehicle Information',
-                              style: TextStyle(
+                              loc.translate('vehicle_info_section'),
+                              style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: DriveOSColors.graphiteText,
@@ -208,26 +208,38 @@ class CustomerVehicleDetailPage extends StatelessWidget {
                             key: Key('btn_edit_vehicle_${vehicle.id}'),
                             onPressed: () => _openEditSheet(context, vehicle),
                             icon: const Icon(Icons.edit_outlined, size: 17),
-                            label: const Text('Edit'),
+                            label: Text(loc.translate('edit_label')),
                           ),
                         ],
                       ),
                       const Divider(height: 18),
-                      _SpecRow(label: 'License Plate', value: vehicle.plate),
-                      const SizedBox(height: 10),
-                      _SpecRow(label: 'Brand', value: vehicle.brand),
-                      const SizedBox(height: 10),
-                      _SpecRow(label: 'Model', value: vehicle.model),
-                      const SizedBox(height: 10),
-                      _SpecRow(label: 'Year', value: '${vehicle.year}'),
+                      _SpecRow(
+                        label: loc.translate('license_plate'),
+                        value: vehicle.plate,
+                      ),
                       const SizedBox(height: 10),
                       _SpecRow(
-                        label: 'VIN',
+                        label: loc.translate('vehicle_brand'),
+                        value: vehicle.brand,
+                      ),
+                      const SizedBox(height: 10),
+                      _SpecRow(
+                        label: loc.translate('vehicle_model'),
+                        value: vehicle.model,
+                      ),
+                      const SizedBox(height: 10),
+                      _SpecRow(
+                        label: loc.translate('vehicle_year'),
+                        value: '${vehicle.year}',
+                      ),
+                      const SizedBox(height: 10),
+                      _SpecRow(
+                        label: loc.translate('vehicle_vin'),
                         value: vehicle.vin.isNotEmpty ? vehicle.vin : '—',
                       ),
                       const SizedBox(height: 10),
                       _SpecRow(
-                        label: 'Validation',
+                        label: loc.translate('validation_status'),
                         value: vehicle.validationStatus,
                       ),
                     ],
@@ -256,10 +268,10 @@ class CustomerVehicleDetailPage extends StatelessWidget {
                                 : DriveOSColors.secondaryTeal,
                           ),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'OBD-II Diagnostics',
-                              style: TextStyle(
+                              loc.translate('obd2_diagnostics_title'),
+                              style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: DriveOSColors.graphiteText,
@@ -281,7 +293,7 @@ class CustomerVehicleDetailPage extends StatelessWidget {
                             ),
                             child: Text(
                               alerts.isNotEmpty
-                                  ? '${alerts.length} DTC ${alerts.length == 1 ? 'Alert' : 'Alerts'}'
+                                  ? '${alerts.length} DTC'
                                   : 'OBD-II OK',
                               style: TextStyle(
                                 fontSize: 11.5,
@@ -300,7 +312,7 @@ class CustomerVehicleDetailPage extends StatelessWidget {
                       ] else ...[
                         const SizedBox(height: 10),
                         Text(
-                          'No active fault codes reported for this vehicle.',
+                          loc.translate('no_dtc_for_vehicle'),
                           style: TextStyle(
                             fontSize: 13,
                             color: DriveOSColors.graphiteText.withValues(
@@ -313,7 +325,7 @@ class CustomerVehicleDetailPage extends StatelessWidget {
                       SizedBox(
                         width: double.infinity,
                         child: DriveOSPrimaryPillButton(
-                          label: 'Latest Snapshot',
+                          label: loc.translate('latest_snapshot'),
                           icon: Icons.speed_rounded,
                           onPressed: () => _openObd2Snapshot(context, vehicle),
                         ),
