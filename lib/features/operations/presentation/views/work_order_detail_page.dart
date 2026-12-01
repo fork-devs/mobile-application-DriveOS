@@ -513,7 +513,9 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                   color: Color(0xFF64748B),
                                 ),
                               ),
-                              if (!widget.readOnly && !isCompleted)
+                              if (!widget.readOnly &&
+                                  vm.isSupervisorOrAdmin &&
+                                  !isCompleted)
                                 TextButton.icon(
                                   onPressed: _showAddTaskDialog,
                                   icon: const Icon(Icons.add_rounded, size: 17),
@@ -656,7 +658,9 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                             ),
                           ),
 
-                          if (!widget.readOnly && !isCompleted) ...[
+                          if (!widget.readOnly &&
+                              vm.isSupervisorOrAdmin &&
+                              !isCompleted) ...[
                             const SizedBox(height: 18),
                             FilledButton.icon(
                               onPressed: () => _confirmCompleteOrder(
@@ -716,7 +720,7 @@ class _WorkOrderDetailPageState extends State<WorkOrderDetailPage> {
                                 ],
                               ),
                             ),
-                            if (!widget.readOnly) ...[
+                            if (!widget.readOnly && vm.isSupervisorOrAdmin) ...[
                               const SizedBox(height: 12),
                               SizedBox(
                                 width: double.infinity,
