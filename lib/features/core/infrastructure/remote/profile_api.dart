@@ -28,7 +28,7 @@ class ProfileApi {
 
   /// Uploads a binary profile image for the authenticated user.
   Future<UserProfileContextDto> uploadMyProfileImage(String filePath) async {
-    final response = await _apiClient.multipartPost(
+    final response = await _apiClient.multipartPut(
       ApiConstants.profilesMeImageUpload,
       filePath: filePath,
     );
