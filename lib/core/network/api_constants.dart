@@ -23,8 +23,9 @@ class ApiConstants {
   static const String authResetPassword = '/api/v1/auth/reset-password';
   static const String authSessions = '/api/v1/authentication/sessions';
   static const String authGoogle = '/api/v1/authentication/sessions/google';
-  static const String authOtpSend = '/api/v1/authentication/otp/send';
-  static const String authOtpVerify = '/api/v1/authentication/otp/verify';
+  static const String authOtpSend = '/api/v1/authentication/verifications/send';
+  static const String authOtpVerify =
+      '/api/v1/authentication/verifications/verify';
   static const String authRegistrations = '/api/v1/authentication/registrations';
   static const String authInvitationsAccept =
       '/api/v1/authentication/invitations/accept';

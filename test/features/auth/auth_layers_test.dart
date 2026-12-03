@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -137,6 +138,80 @@ void main() {
 
       await repository.dispose();
       await bus.dispose();
+    });
+
+    test(
+        'OTP verification uses /verifications endpoints with proof and uploadAvatar uses PUT',
+        () async {
+      final storage = SessionStorage(store: _InMemoryKeyValueStore());
+      final recordedRequests = <String, Map<String, dynamic>>{};
+
+      final mockClient = MockClient((request) async {
+        if (request.url.path == ApiConstants.authOtpSend ||
+            request.url.path == ApiConstants.authOtpVerify) {
+          recordedRequests[request.url.path] =
+              jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({'message': 'ok'}),
+            200,
+          );
+        }
+        if (request.url.path == ApiConstants.userAvatar('u-1')) {
+          expect(request.method, 'PUT');
+          return http.Response(
+            jsonEncode({
+              'id': 'u-1',
+              'tenantId': 't-1',
+              'email': 'admin@driveos.pe',
+              'fullName': 'Workshop Admin',
+              'roles': ['WORKSHOP_ADMIN'],
+              'avatarUrl': 'https://cdn.driveos.pe/avatars/u-1.png',
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final apiClient = ApiClient(
+        sessionStorage: storage,
+        client: mockClient,
+      );
+      final authApi = AuthApi(apiClient);
+      final userApi = UserApi(apiClient);
+
+      await authApi.sendOtp(email: 'admin@driveos.pe');
+      await authApi.verifyOtp(email: 'admin@driveos.pe', code: '482910');
+
+      expect(
+        recordedRequests['/api/v1/authentication/verifications/send'],
+        {
+          'email': 'admin@driveos.pe',
+          'method': 'EMAIL_OTP',
+          'metadata': <String, dynamic>{},
+        },
+      );
+      expect(
+        recordedRequests['/api/v1/authentication/verifications/verify'],
+        {
+          'email': 'admin@driveos.pe',
+          'proof': '482910',
+          'method': 'EMAIL_OTP',
+        },
+      );
+
+      final tempDir = await Directory.systemTemp.createTemp('avatar_test_');
+      final avatarFile = File('${tempDir.path}/avatar.png');
+      await avatarFile.writeAsBytes([137, 80, 78, 71]);
+      try {
+        final updated = await userApi.uploadAvatar(
+          userId: 'u-1',
+          filePath: avatarFile.path,
+        );
+        expect(updated.avatarUrl, 'https://cdn.driveos.pe/avatars/u-1.png');
+      } finally {
+        await tempDir.delete(recursive: true);
+      }
     });
   });
 }

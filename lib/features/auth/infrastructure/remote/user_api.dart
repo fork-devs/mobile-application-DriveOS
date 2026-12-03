@@ -47,7 +47,7 @@ class UserApi {
     required String userId,
     required String filePath,
   }) async {
-    final response = await _apiClient.multipartPost(
+    final response = await _apiClient.multipartPut(
       ApiConstants.userAvatar(userId),
       filePath: filePath,
     );
