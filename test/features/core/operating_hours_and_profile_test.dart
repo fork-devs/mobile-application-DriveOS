@@ -9,6 +9,7 @@ import 'package:mobile_application_driveos/features/core/domain/core_domain.dart
 import 'package:mobile_application_driveos/features/core/presentation/controllers/profile_view_model.dart';
 import 'package:mobile_application_driveos/features/core/presentation/views/operating_hours_page.dart';
 import 'package:mobile_application_driveos/features/core/presentation/views/profile_page.dart';
+import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 
 class _FakeCoreRepository implements CoreRepository {
   @override
@@ -24,6 +25,23 @@ class _FakeCoreRepository implements CoreRepository {
           documentType: 'DNI',
           documentNumber: '12345678',
           phone: '+51 999 000 111',
+        ),
+      );
+
+  @override
+  Future<UserProfileContext> uploadMyProfileImage(String filePath) async =>
+      const UserProfileContext(
+        userId: 'u-1',
+        roles: ['WORKSHOP_ADMIN'],
+        owner: OwnerProfile(
+          id: 'own-1',
+          userId: 'u-1',
+          firstName: 'Alex',
+          lastName: 'Rivera',
+          documentType: 'DNI',
+          documentNumber: '12345678',
+          phone: '+51 999 000 111',
+          profileImageUrl: 'https://cdn.driveos.pe/profiles/u-1-new.png',
         ),
       );
 
@@ -173,5 +191,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(picked, const TimeOfDay(hour: 9, minute: 30));
+  });
+
+  test('ProfileViewModel updates DriveOSProfileAvatarStore after upload',
+      () async {
+    DriveOSProfileAvatarStore.clear();
+    final repo = _FakeCoreRepository();
+    final storage = _FakeSessionStorage();
+    final vm = ProfileViewModel(
+      getMyProfileContext: GetMyProfileContext(repo),
+      uploadMyProfileImage: UploadMyProfileImage(repo),
+      sessionStorage: storage,
+    );
+
+    final ok = await vm.uploadProfileImage('/tmp/avatar.png');
+    expect(ok, isTrue);
+    expect(
+      DriveOSProfileAvatarStore.imageUrlNotifier.value,
+      'https://cdn.driveos.pe/profiles/u-1-new.png',
+    );
+    DriveOSProfileAvatarStore.clear();
   });
 }
