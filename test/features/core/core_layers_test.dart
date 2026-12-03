@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -139,6 +140,79 @@ void main() {
       expect(profile.owner?.firstName, 'Carlos');
 
       await bus.dispose();
+    });
+
+    test(
+        'uploadBranchBanner and uploadMyProfileImage send multipart PUT requests',
+        () async {
+      final storage = SessionStorage(store: _InMemoryKeyValueStore());
+      final recordedMethods = <String, String>{};
+
+      final mockClient = MockClient((request) async {
+        recordedMethods[request.url.path] = request.method;
+        if (request.url.path == ApiConstants.branchBanner('b-1')) {
+          return http.Response(
+            jsonEncode({
+              'id': 'b-1',
+              'workshopId': 'w-1',
+              'code': 'SUC-01',
+              'name': 'Sede Surco',
+              'address': 'Av. Caminos del Inca 450',
+              'phone': '+51987654321',
+              'bannerImageUrl': 'https://cdn.driveos.pe/branches/b-1.png',
+            }),
+            200,
+          );
+        }
+        if (request.url.path == ApiConstants.profilesMeImageUpload) {
+          return http.Response(
+            jsonEncode({
+              'userId': 'u-1',
+              'roles': ['WORKSHOP_ADMIN'],
+              'owner': {
+                'ownerId': 'o-1',
+                'firstName': 'Carlos',
+                'lastName': 'Quispe',
+                'documentType': 'DNI',
+                'documentNumber': '40112233',
+                'phone': '+51987112233',
+                'profileImageUrl': 'https://cdn.driveos.pe/profiles/u-1.png',
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final apiClient = ApiClient(
+        sessionStorage: storage,
+        client: mockClient,
+      );
+      final branchApi = BranchApi(apiClient);
+      final profileApi = ProfileApi(apiClient);
+
+      final tempDir = await Directory.systemTemp.createTemp('core_upload_test_');
+      final imageFile = File('${tempDir.path}/sample.png');
+      await imageFile.writeAsBytes([137, 80, 78, 71]);
+      try {
+        final branch = await branchApi.uploadBranchBanner(
+          branchId: 'b-1',
+          filePath: imageFile.path,
+        );
+        expect(branch.bannerImageUrl, 'https://cdn.driveos.pe/branches/b-1.png');
+
+        final profile = await profileApi.uploadMyProfileImage(imageFile.path);
+        expect(
+          profile.owner?.profileImageUrl,
+          'https://cdn.driveos.pe/profiles/u-1.png',
+        );
+      } finally {
+        await tempDir.delete(recursive: true);
+      }
+
+      expect(recordedMethods[ApiConstants.branchBanner('b-1')], 'PUT');
+      expect(recordedMethods[ApiConstants.profilesMeImageUpload], 'PUT');
     });
   });
 }
