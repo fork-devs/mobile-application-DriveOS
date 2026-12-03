@@ -121,7 +121,7 @@ class BranchApi {
     required String branchId,
     required String filePath,
   }) async {
-    final response = await _apiClient.multipartPost(
+    final response = await _apiClient.multipartPut(
       ApiConstants.branchBanner(branchId),
       filePath: filePath,
     );
