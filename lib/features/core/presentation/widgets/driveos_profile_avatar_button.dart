@@ -48,6 +48,7 @@ class DriveOSProfileAvatarStore {
     try {
       final ctx = await getIt<GetMyProfileContext>().call();
       final resolvedUrl = ctx.owner?.profileImageUrl ??
+          ctx.employee?.profileImageUrl ??
           ctx.customer?['profileImageUrl']?.toString();
       setImageUrl(resolvedUrl);
     } catch (_) {
@@ -146,6 +147,7 @@ class _DriveOSProfileAvatarButtonState
               child: ClipOval(
                 child: Image.network(
                   imageUrl,
+                  key: ValueKey(imageUrl),
                   fit: BoxFit.cover,
                   frameBuilder:
                       (context, child, frame, wasSynchronouslyLoaded) {
