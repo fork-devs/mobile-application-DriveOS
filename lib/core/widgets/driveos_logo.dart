@@ -78,24 +78,14 @@ class DriveOSLogo extends StatelessWidget {
           ),
         ],
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            right: 4,
-            bottom: 4,
-            child: Icon(
-              Icons.sensors,
-              size: size.boxSize * 0.35,
-              color: DriveOSColors.accentSkyBlue.withAlpha(60),
-            ),
-          ),
-          Icon(
-            Icons.car_repair,
-            color: Colors.white,
-            size: size.boxSize * 0.55,
-          ),
-        ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size.boxSize * 0.22),
+        child: Image.asset(
+          'assets/branding/driveos_logo.png',
+          width: size.boxSize,
+          height: size.boxSize,
+          fit: BoxFit.cover,
+        ),
       ),
     );
 

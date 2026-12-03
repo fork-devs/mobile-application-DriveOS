@@ -70,11 +70,15 @@ class AuthApi {
     );
   }
 
-  /// Sends a 6-digit OTP verification code to [email].
+  /// Sends a 6-digit OTP verification challenge to [email].
   Future<void> sendOtp({required String email}) async {
     await _apiClient.post(
       ApiConstants.authOtpSend,
-      body: {'email': email},
+      body: {
+        'email': email,
+        'method': 'EMAIL_OTP',
+        'metadata': <String, dynamic>{},
+      },
     );
   }
 
@@ -87,7 +91,8 @@ class AuthApi {
       ApiConstants.authOtpVerify,
       body: {
         'email': email,
-        'code': code,
+        'proof': code,
+        'method': 'EMAIL_OTP',
       },
     );
   }
