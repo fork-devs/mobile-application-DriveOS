@@ -82,6 +82,18 @@ class ServerException extends AppException {
   });
 }
 
+/// Exception thrown when an optimistic concurrency check (`ETag` / `If-Match`)
+/// fails with HTTP 412 Precondition Failed.
+class PreconditionFailedException extends AppException {
+  /// Creates a [PreconditionFailedException].
+  PreconditionFailedException({
+    super.message =
+        'Conflict: this record was modified on the server. Refresh and try again.',
+    super.statusCode = 412,
+    super.details,
+  });
+}
+
 /// Exception thrown when a socket, timeout, or connectivity error occurs.
 class NetworkException extends AppException {
   /// Creates a [NetworkException].
@@ -90,5 +102,19 @@ class NetworkException extends AppException {
         'Unable to connect to the server. Please check your internet connection.',
     super.statusCode,
     super.details,
+  });
+}
+
+/// Exception thrown when a mutation was durably queued offline for automatic
+/// idempotent synchronization once connectivity is restored.
+class OfflineQueuedException extends NetworkException {
+  /// The unique idempotency key assigned to the queued mutation.
+  final String idempotencyKey;
+
+  /// Creates an [OfflineQueuedException].
+  OfflineQueuedException({
+    required this.idempotencyKey,
+    super.message =
+        'Offline: changes saved locally and queued for automatic sync.',
   });
 }

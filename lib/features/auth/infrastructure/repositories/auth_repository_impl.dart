@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:mobile_application_driveos/core/domain/event/domain_event.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
+import 'package:mobile_application_driveos/core/offline/offline_sync_service.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/auth/domain/auth_domain.dart';
 import 'package:mobile_application_driveos/features/auth/infrastructure/remote/auth_api.dart';
@@ -14,6 +15,7 @@ class AuthRepositoryImpl implements AuthRepository {
   final UserApi _userApi;
   final SessionStorage _sessionStorage;
   final DomainEventBus _eventBus;
+  final OfflineSyncService? _offlineSyncService;
   StreamSubscription<SessionExpiredEvent>? _sessionExpiredSub;
 
   /// Creates an [AuthRepositoryImpl].
@@ -22,6 +24,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required this._userApi,
     required this._sessionStorage,
     required this._eventBus,
+    this._offlineSyncService,
   }) {
     _sessionExpiredSub = _eventBus.on<SessionExpiredEvent>().listen((_) {
       _sessionStorage.clearSession();
@@ -116,6 +119,7 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     await _sessionStorage.clearSession();
+    await _offlineSyncService?.clearAll();
     _eventBus.emit(
       UserLoggedOutEvent(
         userId: currentUserId,

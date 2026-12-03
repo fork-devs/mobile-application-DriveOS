@@ -9,18 +9,27 @@ import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.da
 import 'package:mobile_application_driveos/core/localization/app_localizations.dart';
 import 'package:mobile_application_driveos/core/network/api_constants.dart';
 import 'package:mobile_application_driveos/core/network/app_exception.dart';
+import 'package:mobile_application_driveos/core/offline/offline_store.dart';
+import 'package:mobile_application_driveos/core/offline/offline_sync_service.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 
 /// Central HTTP client for DriveOS Mobile.
 ///
 /// Injects the `Bearer` access token and `Accept-Language` header, coordinates
-/// concurrent 401 token refreshes, and maps error responses to [AppException].
+/// concurrent 401 token refreshes, caches GET responses in [OfflineStore], and
+/// queues offline mutations in [OfflineSyncService] with `Idempotency-Key`.
 class ApiClient {
   /// The storage manager holding authentication tokens and tenant context.
   final SessionStorage sessionStorage;
 
   /// The optional domain event bus for broadcasting [SessionExpiredEvent].
   final DomainEventBus? eventBus;
+
+  /// Optional local SQLite store for caching offline GET responses.
+  final OfflineStore? offlineStore;
+
+  /// Optional offline sync service for queuing and replaying mutations.
+  final OfflineSyncService? offlineSyncService;
 
   final http.Client _client;
   Future<bool>? _refreshFuture;
@@ -29,8 +38,12 @@ class ApiClient {
   ApiClient({
     required this.sessionStorage,
     this.eventBus,
+    this.offlineStore,
+    this.offlineSyncService,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+  }) : _client = client ?? http.Client() {
+    offlineSyncService?.attachDispatcher(replayQueuedMutation);
+  }
 
   Future<Map<String, String>> _buildHeaders([
     Map<String, String>? extraHeaders,
@@ -142,6 +155,23 @@ class ApiClient {
     }
   }
 
+  Future<void> _captureSyncHeaders(
+    String path,
+    Map<String, String> responseHeaders,
+  ) async {
+    if (offlineStore == null) return;
+    final cleanPath = path.split('?').first;
+    final etag = responseHeaders['etag'] ?? responseHeaders['ETag'];
+    if (etag != null && etag.isNotEmpty) {
+      await offlineStore!.putETag(cleanPath, etag);
+    }
+    final serverTime =
+        responseHeaders['x-server-time'] ?? responseHeaders['X-Server-Time'];
+    if (serverTime != null && serverTime.isNotEmpty) {
+      await offlineStore!.putServerTime(cleanPath, serverTime);
+    }
+  }
+
   Future<dynamic> _executeWithRefresh(
     String path,
     Future<http.Response> Function() sendRequest,
@@ -163,7 +193,9 @@ class ApiClient {
         }
       }
 
-      return _handleResponse(response);
+      final decoded = _handleResponse(response);
+      await _captureSyncHeaders(path, response.headers);
+      return decoded;
     } on SocketException {
       throw NetworkException();
     } on TimeoutException {
@@ -175,16 +207,148 @@ class ApiClient {
     }
   }
 
-  /// Sends an HTTP GET request to [path].
+  bool _isQueueableMutationPath(String path) {
+    final normalized = path.toLowerCase();
+    return !normalized.contains('/auth/') &&
+        !normalized.contains('/authentication/') &&
+        !normalized.contains('/payments/');
+  }
+
+  /// Sends an HTTP GET request to [path], falling back to [OfflineStore] when
+  /// offline.
   Future<dynamic> get(
     String path, {
     Map<String, dynamic>? queryParameters,
     Map<String, String>? headers,
   }) async {
     final uri = _buildUri(path, queryParameters);
-    return _executeWithRefresh(path, () async {
-      final requestHeaders = await _buildHeaders(headers);
-      return _client.get(uri, headers: requestHeaders);
+    final cacheKey = uri.toString();
+    try {
+      final result = await _executeWithRefresh(path, () async {
+        final requestHeaders = await _buildHeaders(headers);
+        return _client.get(uri, headers: requestHeaders);
+      });
+      offlineSyncService?.markOnline();
+      if (offlineStore != null && result != null) {
+        try {
+          await offlineStore!.putCache(cacheKey, jsonEncode(result));
+        } catch (_) {}
+      }
+      return result;
+    } on NetworkException {
+      offlineSyncService?.markOffline();
+      if (offlineStore != null) {
+        final cached = await offlineStore!.getCache(cacheKey);
+        if (cached != null && cached.isNotEmpty) {
+          return jsonDecode(cached);
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<dynamic> _mutate({
+    required String method,
+    required String path,
+    dynamic body,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+    required Future<http.Response> Function(
+      Uri uri,
+      Map<String, String> requestHeaders,
+      String? encodedBody,
+    )
+    sender,
+  }) async {
+    final uri = _buildUri(path, queryParameters);
+    final queueable =
+        offlineSyncService != null && _isQueueableMutationPath(path);
+    final mergedHeaders = <String, String>{...?headers};
+    if (method.toUpperCase() == 'PUT' &&
+        offlineStore != null &&
+        !mergedHeaders.containsKey('If-Match')) {
+      final storedEtag = await offlineStore!.getETag(uri.path);
+      if (storedEtag != null && storedEtag.isNotEmpty) {
+        mergedHeaders['If-Match'] = storedEtag;
+      }
+    }
+    final idempotencyKey = queueable
+        ? (mergedHeaders['Idempotency-Key'] ??
+              offlineSyncService!.generateIdempotencyKey())
+        : null;
+    if (idempotencyKey != null) {
+      mergedHeaders['Idempotency-Key'] = idempotencyKey;
+    }
+    final encodedBody = body != null ? jsonEncode(body) : null;
+
+    try {
+      final result = await _executeWithRefresh(path, () async {
+        final requestHeaders = await _buildHeaders(mergedHeaders);
+        return sender(uri, requestHeaders, encodedBody);
+      });
+      offlineSyncService?.markOnline();
+      return result;
+    } on NetworkException {
+      offlineSyncService?.markOffline();
+      if (queueable) {
+        final queryPart = uri.hasQuery ? '?${uri.query}' : '';
+        final queuedKey = await offlineSyncService!.enqueue(
+          method: method,
+          path: '$path$queryPart',
+          body: body,
+          headers: mergedHeaders,
+          idempotencyKey: idempotencyKey,
+        );
+        throw OfflineQueuedException(idempotencyKey: queuedKey);
+      }
+      rethrow;
+    }
+  }
+
+  /// Replays a [QueuedMutation] from [OfflineSyncService].
+  Future<void> replayQueuedMutation(QueuedMutation mutation) async {
+    final uri = _buildUri(mutation.path);
+    final decodedHeaders = mutation.headersJson != null
+        ? (jsonDecode(mutation.headersJson!) as Map<String, dynamic>).map(
+            (k, v) => MapEntry(k, v.toString()),
+          )
+        : <String, String>{};
+    decodedHeaders['Idempotency-Key'] = mutation.idempotencyKey;
+
+    await _executeWithRefresh(mutation.path, () async {
+      final requestHeaders = await _buildHeaders(decodedHeaders);
+      switch (mutation.method.toUpperCase()) {
+        case 'POST':
+          return _client.post(
+            uri,
+            headers: requestHeaders,
+            body: mutation.bodyJson,
+          );
+        case 'PUT':
+          return _client.put(
+            uri,
+            headers: requestHeaders,
+            body: mutation.bodyJson,
+          );
+        case 'PATCH':
+          return _client.patch(
+            uri,
+            headers: requestHeaders,
+            body: mutation.bodyJson,
+          );
+        case 'DELETE':
+          return _client.delete(
+            uri,
+            headers: requestHeaders,
+            body: mutation.bodyJson,
+          );
+        default:
+          return _client.post(
+            uri,
+            headers: requestHeaders,
+            body: mutation.bodyJson,
+          );
+      }
     });
   }
 
@@ -194,17 +358,15 @@ class ApiClient {
     dynamic body,
     Map<String, dynamic>? queryParameters,
     Map<String, String>? headers,
-  }) async {
-    final uri = _buildUri(path, queryParameters);
-    return _executeWithRefresh(path, () async {
-      final requestHeaders = await _buildHeaders(headers);
-      return _client.post(
-        uri,
-        headers: requestHeaders,
-        body: body != null ? jsonEncode(body) : null,
-      );
-    });
-  }
+  }) => _mutate(
+    method: 'POST',
+    path: path,
+    body: body,
+    queryParameters: queryParameters,
+    headers: headers,
+    sender: (uri, requestHeaders, encodedBody) =>
+        _client.post(uri, headers: requestHeaders, body: encodedBody),
+  );
 
   /// Sends an HTTP PUT request to [path] with an optional JSON [body].
   Future<dynamic> put(
@@ -212,17 +374,15 @@ class ApiClient {
     dynamic body,
     Map<String, dynamic>? queryParameters,
     Map<String, String>? headers,
-  }) async {
-    final uri = _buildUri(path, queryParameters);
-    return _executeWithRefresh(path, () async {
-      final requestHeaders = await _buildHeaders(headers);
-      return _client.put(
-        uri,
-        headers: requestHeaders,
-        body: body != null ? jsonEncode(body) : null,
-      );
-    });
-  }
+  }) => _mutate(
+    method: 'PUT',
+    path: path,
+    body: body,
+    queryParameters: queryParameters,
+    headers: headers,
+    sender: (uri, requestHeaders, encodedBody) =>
+        _client.put(uri, headers: requestHeaders, body: encodedBody),
+  );
 
   /// Sends an HTTP PATCH request to [path] with an optional JSON [body].
   Future<dynamic> patch(
@@ -230,17 +390,15 @@ class ApiClient {
     dynamic body,
     Map<String, dynamic>? queryParameters,
     Map<String, String>? headers,
-  }) async {
-    final uri = _buildUri(path, queryParameters);
-    return _executeWithRefresh(path, () async {
-      final requestHeaders = await _buildHeaders(headers);
-      return _client.patch(
-        uri,
-        headers: requestHeaders,
-        body: body != null ? jsonEncode(body) : null,
-      );
-    });
-  }
+  }) => _mutate(
+    method: 'PATCH',
+    path: path,
+    body: body,
+    queryParameters: queryParameters,
+    headers: headers,
+    sender: (uri, requestHeaders, encodedBody) =>
+        _client.patch(uri, headers: requestHeaders, body: encodedBody),
+  );
 
   /// Sends an HTTP DELETE request to [path] with an optional JSON [body].
   Future<dynamic> delete(
@@ -248,17 +406,15 @@ class ApiClient {
     dynamic body,
     Map<String, dynamic>? queryParameters,
     Map<String, String>? headers,
-  }) async {
-    final uri = _buildUri(path, queryParameters);
-    return _executeWithRefresh(path, () async {
-      final requestHeaders = await _buildHeaders(headers);
-      return _client.delete(
-        uri,
-        headers: requestHeaders,
-        body: body != null ? jsonEncode(body) : null,
-      );
-    });
-  }
+  }) => _mutate(
+    method: 'DELETE',
+    path: path,
+    body: body,
+    queryParameters: queryParameters,
+    headers: headers,
+    sender: (uri, requestHeaders, encodedBody) =>
+        _client.delete(uri, headers: requestHeaders, body: encodedBody),
+  );
 
   /// Uploads a file via `multipart/form-data` PUT to [path].
   Future<dynamic> multipartPut(
@@ -368,6 +524,12 @@ class ApiClient {
         throw ConflictException(
           message: serverMessage ??
               'The operation conflicted with the current state.',
+          details: decoded,
+        );
+      case 412:
+        throw PreconditionFailedException(
+          message: serverMessage ??
+              'Conflict: this record was modified on the server. Refresh and try again.',
           details: decoded,
         );
       default:

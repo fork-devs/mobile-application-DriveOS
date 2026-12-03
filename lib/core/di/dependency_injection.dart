@@ -2,6 +2,8 @@ import 'package:get_it/get_it.dart';
 import 'package:mobile_application_driveos/core/domain/event/domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/infrastructure/event/stream_domain_event_bus.dart';
 import 'package:mobile_application_driveos/core/network/api_client.dart';
+import 'package:mobile_application_driveos/core/offline/offline_store.dart';
+import 'package:mobile_application_driveos/core/offline/offline_sync_service.dart';
 import 'package:mobile_application_driveos/core/security/biometric_auth_service.dart';
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/auth/application/auth_application.dart';
@@ -76,11 +78,23 @@ void setupDependencies() {
     getIt.registerLazySingleton<SessionStorage>(() => SessionStorage());
   }
 
+  if (!getIt.isRegistered<OfflineStore>()) {
+    getIt.registerLazySingleton<OfflineStore>(() => SqfliteOfflineStore());
+  }
+
+  if (!getIt.isRegistered<OfflineSyncService>()) {
+    getIt.registerLazySingleton<OfflineSyncService>(
+      () => OfflineSyncService(getIt<OfflineStore>()),
+    );
+  }
+
   if (!getIt.isRegistered<ApiClient>()) {
     getIt.registerLazySingleton<ApiClient>(
       () => ApiClient(
         sessionStorage: getIt<SessionStorage>(),
         eventBus: getIt<DomainEventBus>(),
+        offlineStore: getIt<OfflineStore>(),
+        offlineSyncService: getIt<OfflineSyncService>(),
       ),
     );
   }
@@ -101,6 +115,7 @@ void setupDependencies() {
         userApi: getIt<UserApi>(),
         sessionStorage: getIt<SessionStorage>(),
         eventBus: getIt<DomainEventBus>(),
+        offlineSyncService: getIt<OfflineSyncService>(),
       ),
     );
   }
