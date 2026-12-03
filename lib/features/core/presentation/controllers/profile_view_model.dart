@@ -3,6 +3,7 @@ import 'package:mobile_application_driveos/core/network/branch_name_resolver.dar
 import 'package:mobile_application_driveos/core/storage/session_storage.dart';
 import 'package:mobile_application_driveos/features/core/application/core_application.dart';
 import 'package:mobile_application_driveos/features/core/domain/core_domain.dart';
+import 'package:mobile_application_driveos/features/core/presentation/widgets/driveos_profile_avatar_button.dart';
 import 'package:mobile_application_driveos/features/fleet/application/fleet_application.dart';
 import 'package:mobile_application_driveos/features/fleet/domain/fleet_domain.dart';
 
@@ -172,6 +173,7 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       profileContext = await _getMyProfileContext();
+      DriveOSProfileAvatarStore.setImageUrl(profileImageUrl);
       await _ensureBranchContext();
       if (roleDisplay == 'Customer') {
         if (_getBranchCatalog != null) {
@@ -225,6 +227,7 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       profileContext = await _uploadMyProfileImage(filePath);
+      DriveOSProfileAvatarStore.setImageUrl(profileImageUrl);
       isUploadingImage = false;
       notifyListeners();
       return true;
